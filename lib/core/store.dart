@@ -197,15 +197,17 @@ class Store extends ChangeNotifier {
     notifyListeners();
     try {
       final cursor = int.tryParse(_kv['cursor'] ?? '');
+      // A message dated in the future (wrong phone clock) must not hide later ones.
+      final today = now().millisecondsSinceEpoch;
       final since = all
           ? 0
           : cursor == null
           ? now().subtract(const Duration(days: 92)).millisecondsSinceEpoch
-          : cursor - const Duration(days: 3).inMilliseconds;
+          : min(cursor, today) - const Duration(days: 3).inMilliseconds;
       final extra = extraSenders;
       final got = await native.readInbox([for (final b in Bank.values) ...b.senders.map(normalSender), ...extra.keys], since);
       await ledger.ingest(got, extraSenders: extra);
-      if (got.isNotEmpty) await ledger.put('cursor', '${got.map((m) => m.at).fold(cursor ?? 0, max)}');
+      if (got.isNotEmpty) await ledger.put('cursor', '${min(today, got.map((m) => m.at).fold(cursor ?? 0, max))}');
     } catch (_) {
       // The cursor has not moved, so the next try reads the same messages.
       syncFailed = true;

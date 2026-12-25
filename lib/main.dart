@@ -136,8 +136,13 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   Future<void> ask() async {
     asking = true;
-    final ok = await s.native.unlock(s.t('unlock'));
-    asking = false;
+    var ok = false;
+    try {
+      ok = await s.native.unlock(s.t('unlock'));
+    } finally {
+      asking = false;
+      away = null; // Time spent on the phone's unlock screen is not time away.
+    }
     if (ok && mounted) setState(() => shut = false);
   }
 

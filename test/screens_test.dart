@@ -365,6 +365,22 @@ void main() {
     await end(t);
   });
 
+  testWidgets('a message dated in the future does not hide later payments', (t) async {
+    await t.runAsync(() async {
+      final n = FakeNative()
+        ..allowed = true
+        ..inbox = [RawSms('CBE', cbeTransfer, DateTime(2027, 6, 1).millisecondsSinceEpoch)];
+      final st = await openStore(n);
+      await st.set('sms', '1');
+      await st.sync();
+      final before = st.txs.length;
+      n.inbox = [...n.inbox, RawSms('CBE', cbeTransfer.replaceFirst('v2-exampleONLY000000001', 'v2-exampleONLY000000099'), ms(25, 14, 10))];
+      await st.sync();
+      expect(st.txs.length, before + 1);
+      st.dispose();
+    });
+  });
+
   testWidgets('lock hides the app until the phone check passes', (t) async {
     await start(t, kv: {'lock': '1'});
     // The fake lock opened by itself; now make it refuse.
