@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">SantimMap</string>
     <string name="channel">New payments</string>
+    <string name="channel_daily">Daily spending</string>
+    <string name="channel_budget">Budget alerts</string>
     <string name="widget_daily">%1$s birr to spend per day</string>
     <string name="widget_have">You have (birr)</string>
 </resources>

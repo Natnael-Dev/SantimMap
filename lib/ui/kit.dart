@@ -1,3 +1,7 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 
 import '../core/calendar.dart';
@@ -6,61 +10,105 @@ import '../core/money.dart';
 import '../core/store.dart';
 import 'l10n.dart';
 
-const ink = Color(0xFF17181C), soft = Color(0xFF5A5C66), moneyIn = Color(0xFF17693F), moneyOut = Color(0xFFB92518);
+const ink = Color(0xFF17181C);
 const _colors = {
   'home': Color(0xFFFF8F6B),
-  'food': Color(0xFFF6C02D),
-  'family': Color(0xFFC3A6FF),
-  'shopping': Color(0xFFFF9FC6),
-  'phone': Color(0xFF79C4F2),
-  'transport': Color(0xFF5FCF9A),
-  'health': Color(0xFFC9DC55),
-  'other': Color(0xFFCFD3DA),
-  'transfer': Color(0xFFE3E1D8),
+  'food': Color(0xFFF6B92D),
+  'family': Color(0xFFB794FF),
+  'shopping': Color(0xFFFF8DBB),
+  'phone': Color(0xFF62B8F0),
+  'transport': Color(0xFF4FC98F),
+  'health': Color(0xFFFF7F87),
+  'other': Color(0xFFB4BAC6),
+  'transfer': Color(0xFFC8C3B4),
 };
-const customColors = [0xFFFFB38A, 0xFF9FE0D0, 0xFFB7C9FF, 0xFFE8B4F0, 0xFFE6D08A, 0xFFA9D98C];
+const _icons = {
+  'home': Icons.home_rounded,
+  'food': Icons.restaurant_rounded,
+  'family': Icons.group_rounded,
+  'shopping': Icons.shopping_bag_rounded,
+  'phone': Icons.phone_iphone_rounded,
+  'transport': Icons.directions_bus_rounded,
+  'health': Icons.favorite_rounded,
+  'other': Icons.more_horiz_rounded,
+  'transfer': Icons.swap_horiz_rounded,
+  'salary': Icons.payments_rounded,
+  'business': Icons.storefront_rounded,
+  'gift': Icons.card_giftcard_rounded,
+  'otherIn': Icons.add_rounded,
+};
+const customColors = [0xFFFFB38A, 0xFF8FDCCB, 0xFFA9BEFF, 0xFFE0A0EC, 0xFFE0C66E, 0xFF9AD27B];
+const accents = {'sun': Color(0xFFFFCF24), 'mint': Color(0xFF45D6A0), 'sky': Color(0xFF5DB6FF), 'grape': Color(0xFFB597FF), 'rose': Color(0xFFFF8FB5)};
 
-/// The yellow ground and white paper of the approved receipt design.
+/// Frosted panes over a soft coloured light. The accent is the person's choice.
 class Look extends ThemeExtension<Look> {
-  const Look(this.ground, this.onGround, this.paper);
-  final Color ground, onGround, paper;
-  static const light = Look(Color(0xFFFFCF24), ink, Colors.white);
-  static const dark = Look(Color(0xFF2A2612), Color(0xFFFFE58A), Color(0xFFF3F1EA));
+  const Look(this.accent, {required this.dark, this.clear = true});
+  final Color accent;
+  final bool dark, clear;
   static Look of(BuildContext c) => Theme.of(c).extension<Look>()!;
+
+  Color get ground => Color.lerp(dark ? const Color(0xFF0E0F14) : const Color(0xFFF7F6F2), accent, dark ? .05 : .14)!;
+  Color get ink => dark ? const Color(0xFFF6F6F8) : const Color(0xFF17181C);
+  Color get soft => dark ? const Color(0xFFB9BBC6) : const Color(0xFF565862);
+  Color get pane => clear ? (dark ? const Color(0x1FFFFFFF) : const Color(0xB3FFFFFF)) : solid;
+  Color get solid => dark ? const Color(0xFF23242C) : const Color(0xFFFDFCFA);
+  Color get edge => dark ? const Color(0x33FFFFFF) : const Color(0xF2FFFFFF);
+  Color get line => dark ? const Color(0x26FFFFFF) : const Color(0x1417181C);
+  Color get moneyIn => dark ? const Color(0xFF78E5A6) : const Color(0xFF14683C);
+  Color get moneyOut => dark ? const Color(0xFFFF9D90) : const Color(0xFFB92518);
   @override
   Look copyWith() => this;
   @override
-  Look lerp(Look? o, double t) => o == null ? this : Look(Color.lerp(ground, o.ground, t)!, Color.lerp(onGround, o.onGround, t)!, Color.lerp(paper, o.paper, t)!);
+  Look lerp(Look? o, double t) => o == null || t < .5 ? this : o;
 }
 
-ThemeData theme(Look l, Brightness b) => ThemeData(
-  brightness: b,
-  fontFamily: 'Instrument',
-  fontFamilyFallback: const ['Ethiopic'],
-  scaffoldBackgroundColor: l.ground,
-  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFFFCF24), brightness: b, primary: b == Brightness.light ? ink : l.onGround, surface: l.ground),
-  extensions: [l],
-  splashFactory: InkSparkle.splashFactory,
-  snackBarTheme: const SnackBarThemeData(
-    backgroundColor: ink,
-    contentTextStyle: TextStyle(color: Colors.white, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic'], fontSize: 15),
-    behavior: SnackBarBehavior.floating,
-  ),
-  dialogTheme: DialogThemeData(
-    backgroundColor: l.paper,
-    shape: const RoundedRectangleBorder(),
-    titleTextStyle: const TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w700, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic']),
-    contentTextStyle: const TextStyle(color: ink, fontSize: 16, height: 1.45, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic']),
-  ),
-  inputDecorationTheme: const InputDecorationTheme(
-    filled: false,
-    labelStyle: TextStyle(color: soft),
-    hintStyle: TextStyle(color: soft),
-    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: ink, width: 1.5)),
-    focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: ink, width: 3)),
-  ),
-  textSelectionTheme: const TextSelectionThemeData(cursorColor: ink, selectionHandleColor: ink, selectionColor: Color(0x55FFCF24)),
-);
+ThemeData theme(Look l) {
+  final b = l.dark ? Brightness.dark : Brightness.light;
+  final base = ThemeData(brightness: b, fontFamily: 'Instrument', fontFamilyFallback: const ['Ethiopic']);
+  final round = RoundedRectangleBorder(borderRadius: BorderRadius.circular(28));
+  InputBorder field(double w) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(16),
+    borderSide: w == 0 ? BorderSide.none : BorderSide(color: l.ink, width: w),
+  );
+  return base.copyWith(
+    scaffoldBackgroundColor: l.ground,
+    textTheme: base.textTheme.apply(bodyColor: l.ink, displayColor: l.ink),
+    colorScheme: ColorScheme.fromSeed(seedColor: l.accent, brightness: b, primary: l.ink, onPrimary: l.solid, surface: l.solid, onSurface: l.ink),
+    extensions: [l],
+    iconTheme: IconThemeData(color: l.ink),
+    pageTransitionsTheme: const PageTransitionsTheme(builders: {TargetPlatform.android: CupertinoPageTransitionsBuilder()}),
+    snackBarTheme: SnackBarThemeData(
+      backgroundColor: ink,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      contentTextStyle: const TextStyle(color: Colors.white, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic'], fontSize: 15),
+      behavior: SnackBarBehavior.floating,
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: l.solid,
+      surfaceTintColor: Colors.transparent,
+      shape: round,
+      titleTextStyle: TextStyle(color: l.ink, fontSize: 20, fontWeight: FontWeight.w700, fontFamily: 'Instrument', fontFamilyFallback: const ['Ethiopic']),
+      contentTextStyle: TextStyle(color: l.ink, fontSize: 16, height: 1.45, fontFamily: 'Instrument', fontFamilyFallback: const ['Ethiopic']),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: l.solid,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: l.ink, disabledForegroundColor: l.soft.withValues(alpha: .5)),
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: l.line,
+      labelStyle: TextStyle(color: l.soft),
+      hintStyle: TextStyle(color: l.soft),
+      border: field(0),
+      enabledBorder: field(0),
+      focusedBorder: field(1.5),
+    ),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: l.ink, selectionHandleColor: l.ink, selectionColor: l.accent.withValues(alpha: .4)),
+  );
+}
 
 class StoreScope extends InheritedNotifier<Store> {
   const StoreScope({super.key, required Store store, required super.child}) : super(notifier: store);
@@ -71,7 +119,9 @@ class StoreScope extends InheritedNotifier<Store> {
 extension StoreText on Store {
   String t(String k) => tr(k, am);
   String cat(String? id) => id == null ? t('unsorted') : customCats.where((c) => c.id == id).firstOrNull?.name ?? t(id);
-  Color catColor(String? id) => _colors[id] ?? (incomeCats.contains(id) ? const Color(0xFFBFE5CC) : Color(customCats.where((c) => c.id == id).firstOrNull?.color ?? 0xFFFFFFFF));
+  Color catColor(String? id) => _colors[id] ?? (incomeCats.contains(id) ? const Color(0xFF7ED9A2) : Color(customCats.where((c) => c.id == id).firstOrNull?.color ?? 0xFFC9CBD3));
+  IconData catIcon(String? id) => _icons[id] ?? (id == null ? Icons.question_mark_rounded : Icons.sell_rounded);
+  String hid(String v) => hideMoney ? '••••' : v;
   String title(Tx x) => x.party ?? (x.cat != null ? cat(x.cat) : t(x.isIn ? 'gotNew' : 'spentNew'));
   String accountName(Account a) => a.name ?? (a.bank == null ? t('cash') : a.bank!.label);
   String day(DateTime d) {
@@ -82,47 +132,100 @@ extension StoreText on Store {
   }
 }
 
-/// Figures set like a till receipt, in a narrow cut so long amounts fit on one line.
-TextStyle figures(double size, {FontWeight weight = FontWeight.w500, Color? color}) => TextStyle(
-  fontFamily: 'Martian',
-  fontFamilyFallback: const ['Instrument', 'Ethiopic'],
-  fontSize: size,
-  height: 1.25,
-  color: color,
-  letterSpacing: size > 24 ? -size * .04 : 0,
-  fontWeight: weight,
+/// Figures with even widths, so amounts line up.
+TextStyle figures(double size, {FontWeight weight = FontWeight.w500, Color? color}) =>
+    TextStyle(fontSize: size, height: 1.2, color: color, letterSpacing: size > 24 ? -size * .03 : 0, fontWeight: weight, fontFeatures: const [FontFeature.tabularFigures()]);
+
+/// The coloured light behind the glass. Painted once, so panes need no costly blur.
+class Ground extends StatelessWidget {
+  const Ground({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext c) => Stack(
+    children: [
+      Positioned.fill(
+        child: RepaintBoundary(child: CustomPaint(painter: _Light(Look.of(c)))),
+      ),
+      child,
+    ],
+  );
+}
+
+class _Light extends CustomPainter {
+  _Light(this.l);
+  final Look l;
+  @override
+  void paint(Canvas c, Size s) {
+    final all = Offset.zero & s;
+    c.drawRect(all, Paint()..color = l.ground);
+    void glow(Offset at, double r, Color color) =>
+        c.drawRect(all, Paint()..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: at, radius: r)));
+    final turn = HSLColor.fromColor(l.accent), near = turn.withHue((turn.hue + 330) % 360).toColor();
+    glow(Offset(s.width * .1, s.height * .04), s.width * 1.05, l.accent.withValues(alpha: l.dark ? .34 : .85));
+    glow(Offset(s.width * 1.05, s.height * .42), s.width * .85, near.withValues(alpha: l.dark ? .20 : .36));
+    glow(Offset(s.width * .05, s.height * .95), s.width * .9, l.accent.withValues(alpha: l.dark ? .16 : .42));
+  }
+
+  @override
+  bool shouldRepaint(_Light o) => o.l.accent != l.accent || o.l.dark != l.dark;
+}
+
+BoxDecoration glassBox(Look l, double r) => BoxDecoration(
+  color: l.pane,
+  borderRadius: BorderRadius.circular(r),
+  border: Border.all(color: l.edge),
+  boxShadow: l.dark || !l.clear ? null : const [BoxShadow(color: Color(0x0F000000), blurRadius: 18, offset: Offset(0, 6), blurStyle: BlurStyle.outer)],
 );
+
+/// Real frost, for the few things that float over moving content.
+class Frost extends StatelessWidget {
+  const Frost({super.key, required this.child, this.radius = const BorderRadius.all(Radius.circular(34)), this.color});
+  final Widget child;
+  final BorderRadius radius;
+  final Color? color;
+  @override
+  Widget build(BuildContext c) {
+    final l = Look.of(c);
+    final box = DecoratedBox(
+      decoration: BoxDecoration(
+        color: l.clear ? (color ?? l.solid.withValues(alpha: l.dark ? .62 : .66)) : l.solid,
+        borderRadius: radius,
+        border: Border.all(color: l.edge),
+      ),
+      child: child,
+    );
+    return ClipRRect(
+      borderRadius: radius,
+      child: l.clear ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: box) : box,
+    );
+  }
+}
 
 /// An amount with its direction shown three ways: arrow, sign and colour.
 class Money extends StatelessWidget {
-  const Money(this.santim, {super.key, required this.isIn, this.size = 14, this.light = false});
+  const Money(this.santim, {super.key, required this.isIn, this.size = 16, this.light = false});
   final int santim;
   final bool isIn, light;
   final double size;
   @override
   Widget build(BuildContext c) {
-    final s = StoreScope.of(c);
-    final color = light ? (isIn ? const Color(0xFFA6F0C2) : const Color(0xFFFFC2B8)) : (isIn ? moneyIn : moneyOut);
-    final text = s.hideMoney
-        ? '••••'
-        : '${santim == 0
-              ? ''
-              : isIn
-              ? '+'
-              : '−'}${fmt(santim)}';
+    final s = StoreScope.of(c), l = Look.of(c);
+    final color = light ? (isIn ? const Color(0xFFA6F0C2) : const Color(0xFFFFC2B8)) : (isIn ? l.moneyIn : l.moneyOut);
+    final sign = santim == 0 ? '' : (isIn ? '+' : '−');
     return Semantics(
       label: '${s.t(isIn ? 'in' : 'out')} ${s.hideMoney ? '' : '${fmt(santim)} ${s.t('birr')}'}',
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(isIn ? Icons.south_west : Icons.north_east, size: size * 1.05, color: color, weight: 700),
-          SizedBox(width: size * .25),
+          Icon(isIn ? Icons.south_west_rounded : Icons.north_east_rounded, size: size * .95, color: color),
+          SizedBox(width: size * .2),
           Flexible(
             child: FittedBox(
               fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
               child: Text(
-                text,
+                s.hideMoney ? '••••' : '$sign${fmt(santim)}',
                 maxLines: 1,
                 style: figures(size, weight: FontWeight.w700, color: color),
               ),
@@ -134,61 +237,49 @@ class Money extends StatelessWidget {
   }
 }
 
-class _Torn extends CustomClipper<Path> {
-  @override
-  Path getClip(Size s) {
-    const d = 7.0;
-    final n = (s.width / 14).round();
-    final p = Path()
-      ..lineTo(s.width, 0)
-      ..lineTo(s.width, s.height - d);
-    for (var i = 1; i <= n * 2; i++) {
-      p.lineTo(s.width * (1 - i / (n * 2)), i.isOdd ? s.height : s.height - d);
-    }
-    return p..close();
-  }
-
-  @override
-  bool shouldReclip(_) => false;
-}
-
-/// One receipt.
+/// One glass card.
 class Paper extends StatelessWidget {
-  const Paper({super.key, this.title, this.trailing, required this.children, this.margin = const EdgeInsets.fromLTRB(20, 0, 20, 16), this.onTap});
+  const Paper({super.key, this.title, this.trailing, required this.children, this.margin = const EdgeInsets.fromLTRB(16, 0, 16, 14), this.onTap});
   final String? title;
   final Widget? trailing;
   final List<Widget> children;
   final EdgeInsets margin;
   final VoidCallback? onTap;
   @override
-  Widget build(BuildContext c) => Padding(
-    padding: margin,
-    child: ClipPath(
-      clipper: _Torn(),
-      child: Material(
-        color: Look.of(c).paper,
-        child: InkWell(
-          onTap: onTap,
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(color: ink, fontSize: 16),
-            child: IconTheme.merge(
-              data: const IconThemeData(color: ink),
+  Widget build(BuildContext c) {
+    final l = Look.of(c);
+    return Padding(
+      padding: margin,
+      child: DecoratedBox(
+        decoration: glassBox(l, 26),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(26),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: l.ink, fontSize: 16),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 22),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (title != null) ...[
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Semantics(header: true, child: Text(title!, style: figures(14))),
-                          ),
-                          ?trailing,
-                        ],
+                    if (title != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                child: Text(title!, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                              ),
+                            ),
+                            ?trailing,
+                          ],
+                        ),
                       ),
-                      const Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Dashes()),
-                    ],
                     ...children,
                   ],
                 ),
@@ -197,91 +288,127 @@ class Paper extends StatelessWidget {
           ),
         ),
       ),
-    ),
+    );
+  }
+}
+
+class Hair extends StatelessWidget {
+  const Hair({super.key});
+  @override
+  Widget build(BuildContext c) => Divider(height: 17, thickness: 1, color: Look.of(c).line);
+}
+
+/// Keeps a value at the right edge without pushing its label out.
+class Tail extends StatelessWidget {
+  const Tail({super.key, required this.child});
+  final Widget child;
+  @override
+  Widget build(BuildContext c) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(c).width * .38),
+    child: child,
   );
 }
 
-class Dashes extends StatelessWidget {
-  const Dashes({super.key, this.dot = false});
-  final bool dot;
-  @override
-  Widget build(BuildContext c) => CustomPaint(size: const Size(double.infinity, 1.5), painter: _Dash(dot ? 1.5 : 6, dot ? 3 : 4));
-}
-
-class _Dash extends CustomPainter {
-  _Dash(this.on, this.off);
-  final double on, off;
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Paint()..color = const Color(0x6617181C);
-    for (var x = 0.0; x < s.width; x += on + off) {
-      c.drawRect(Rect.fromLTWH(x, 0, on, s.height), p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-
-/// A receipt line: label, dots, value.
+/// Label on the left, value on the right.
 class Line extends StatelessWidget {
   const Line(this.label, this.value, {super.key, this.strong = false, this.child});
   final String label, value;
   final bool strong;
   final Widget? child;
   @override
-  Widget build(BuildContext c) {
-    final st = figures(strong ? 16 : 14, weight: strong ? FontWeight.w800 : FontWeight.w500);
-    return MergeSemantics(
-      child: Padding(
-        padding: EdgeInsets.only(top: strong ? 12 : 8),
-        child: LayoutBuilder(
-          builder: (_, b) => Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: b.maxWidth * .46),
-                child: Text(label, style: st),
-              ),
-              const Expanded(
-                child: Padding(padding: EdgeInsets.fromLTRB(6, 0, 6, 4), child: Dashes(dot: true)),
-              ),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: b.maxWidth * .5),
-                child: child ?? Text(value, textAlign: TextAlign.right, style: st),
-              ),
-            ],
+  Widget build(BuildContext c) => MergeSemantics(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 9,
+            child: Text(
+              label,
+              style: TextStyle(fontSize: strong ? 17 : 15, color: strong ? null : Look.of(c).soft, fontWeight: strong ? FontWeight.w700 : FontWeight.w500),
+            ),
           ),
-        ),
+          const SizedBox(width: 10),
+          Flexible(
+            flex: 11,
+            child: Align(
+              alignment: Alignment.centerRight,
+              child:
+                  child ??
+                  Text(
+                    value,
+                    textAlign: TextAlign.right,
+                    style: figures(strong ? 18 : 15, weight: strong ? FontWeight.w700 : FontWeight.w600),
+                  ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Money in and money out side by side.
+class InOut extends StatelessWidget {
+  const InOut(this.sums, {super.key, this.size = 19});
+  final Sums sums;
+  final double size;
+  @override
+  Widget build(BuildContext c) {
+    final s = StoreScope.of(c), l = Look.of(c);
+    Widget side(int v, bool isIn) => Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            s.t(isIn ? 'in' : 'out'),
+            style: TextStyle(color: l.soft, fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 2),
+          Money(v, isIn: isIn, size: size),
+        ],
       ),
     );
+    return Row(children: [side(sums.income, true), const SizedBox(width: 12), side(sums.spent, false)]);
   }
 }
 
-/// Category marks are inked stamps, filled with the colour used on the budget map.
-class Stamp extends StatelessWidget {
-  const Stamp(this.cat, {super.key, this.isIn = false});
-  final String? cat;
-  final bool isIn;
+/// A rounded progress line.
+class Bar extends StatelessWidget {
+  const Bar(this.part, this.color, {super.key, this.height = 8});
+  final double part, height;
+  final Color color;
   @override
-  Widget build(BuildContext c) {
-    final s = StoreScope.of(c);
-    final none = cat == null;
-    return Transform.rotate(
-      angle: none ? 0 : -.045,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-        decoration: BoxDecoration(
-          color: none ? null : s.catColor(cat),
-          border: Border.all(color: none ? soft : ink, width: 1.5),
-        ),
-        child: Text(
-          none ? (isIn ? s.t('in') : '?') : s.cat(cat),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: none ? soft : ink, fontSize: 13, fontWeight: FontWeight.w700),
+  Widget build(BuildContext c) => ClipRRect(
+    borderRadius: BorderRadius.circular(height),
+    child: Container(
+      height: height,
+      color: Look.of(c).line,
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: part.clamp(0, 1).toDouble(),
+        child: Container(
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(height)),
         ),
       ),
+    ),
+  );
+}
+
+/// The round mark of a category.
+class CatDot extends StatelessWidget {
+  const CatDot(this.cat, {super.key, this.isIn = false, this.size = 42});
+  final String? cat;
+  final bool isIn;
+  final double size;
+  @override
+  Widget build(BuildContext c) {
+    final s = StoreScope.of(c), l = Look.of(c), plain = cat == null || cat == 'unsorted';
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: plain ? l.line : s.catColor(cat), shape: BoxShape.circle),
+      child: Icon(plain && isIn ? Icons.south_west_rounded : s.catIcon(plain ? null : cat), size: size * .5, color: plain ? l.soft : ink),
     );
   }
 }
@@ -298,58 +425,91 @@ class StampPicker extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final id in [...isIn ? incomeCats : s.catIds, 'transfer'])
-          Semantics(
-            button: true,
-            selected: value == id,
-            child: Material(
-              color: s.catColor(id),
-              shape: Border.all(color: ink, width: value == id ? 4 : 1.5),
-              child: InkWell(
-                onTap: () => onPick(id),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48, minWidth: 74),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    child: Center(
-                      widthFactor: 1,
-                      heightFactor: 1,
-                      child: Text(
-                        s.cat(id),
-                        style: const TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 15),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+        for (final id in [...isIn ? incomeCats : s.catIds, 'transfer']) Pill(s.cat(id), icon: s.catIcon(id), dot: s.catColor(id), on: value == id, onTap: () => onPick(id)),
       ],
     );
   }
 }
 
+/// A small rounded choice.
+class Pill extends StatelessWidget {
+  const Pill(this.text, {super.key, this.icon, this.dot, this.on = false, required this.onTap});
+  final String text;
+  final IconData? icon;
+  final Color? dot;
+  final bool on;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext c) {
+    final l = Look.of(c);
+    final fg = on ? l.solid : l.ink;
+    return Semantics(
+      button: true,
+      selected: on,
+      child: Material(
+        color: on ? l.ink : l.pane,
+        shape: StadiumBorder(side: BorderSide(color: on ? l.ink : l.edge)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(icon == null ? 16 : 8, 6, 16, 6),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (icon != null) ...[
+                    dot == null
+                        ? Padding(
+                            padding: const EdgeInsets.only(left: 4),
+                            child: Icon(icon, size: 19, color: fg),
+                          )
+                        : CircleAvatar(
+                            radius: 16,
+                            backgroundColor: dot,
+                            child: Icon(icon, size: 17, color: const Color(0xFF17181C)),
+                          ),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      text,
+                      style: TextStyle(color: fg, fontWeight: FontWeight.w600, fontSize: 15),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The main button of a page, or a quieter second one.
 class Big extends StatelessWidget {
-  const Big(this.text, this.onTap, {super.key, this.quiet = false, this.onGround = false, this.icon});
+  const Big(this.text, this.onTap, {super.key, this.quiet = false, this.icon});
   final String text;
   final VoidCallback? onTap;
-  final bool quiet, onGround;
+  final bool quiet;
   final IconData? icon;
   @override
   Widget build(BuildContext c) {
-    final g = Look.of(c).onGround;
-    final fg = quiet ? (onGround ? g : ink) : (onGround && g != ink ? ink : Colors.white);
+    final l = Look.of(c), fg = quiet ? l.ink : ink;
     return Opacity(
-      opacity: onTap == null ? .4 : 1,
+      opacity: onTap == null ? .45 : 1,
       child: Material(
-        color: quiet ? Colors.transparent : (onGround ? g : ink),
-        shape: quiet ? Border.all(color: fg, width: 1.5) : null,
+        color: quiet ? l.line : l.accent,
+        borderRadius: BorderRadius.circular(27),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 54),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -375,93 +535,218 @@ class Big extends StatelessWidget {
   }
 }
 
+/// A segmented control with a sliding thumb.
 class Seg<T> extends StatelessWidget {
   const Seg(this.options, this.value, this.onPick, {super.key});
   final Map<T, String> options;
   final T value;
   final ValueChanged<T> onPick;
   @override
-  Widget build(BuildContext c) => Container(
-    decoration: BoxDecoration(
-      border: Border.all(color: ink, width: 1.5),
-      color: Look.of(c).paper,
-    ),
-    child: Row(
-      children: [
-        for (final e in options.entries)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: e.key == value,
-              child: Material(
-                color: e.key == value ? ink : Colors.transparent,
-                child: InkWell(
-                  onTap: () => onPick(e.key),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Center(
-                      heightFactor: 1,
-                      child: Text(
-                        e.value,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: e.key == value ? Colors.white : ink, fontWeight: FontWeight.w700, fontSize: 15),
-                      ),
-                    ),
+  Widget build(BuildContext c) {
+    final l = Look.of(c), keys = options.keys.toList(), n = keys.length, i = max(0, keys.indexOf(value));
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: l.line, borderRadius: BorderRadius.circular(25)),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedAlign(
+              duration: MediaQuery.disableAnimationsOf(c) ? Duration.zero : const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment(n == 1 ? 0 : -1 + 2 * i / (n - 1), 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / n,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: l.dark ? const Color(0xFF5A5C68) : Colors.white,
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 6, offset: Offset(0, 2))],
                   ),
                 ),
               ),
             ),
           ),
-      ],
+          Row(
+            children: [
+              for (final e in options.entries)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: e.key == value,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(22),
+                      onTap: () => onPick(e.key),
+                      child: Container(
+                        constraints: const BoxConstraints(minHeight: 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        alignment: Alignment.center,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(e.value, style: TextStyle(fontWeight: e.key == value ? FontWeight.w700 : FontWeight.w500, fontSize: 15)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A round glass button.
+class GlassButton extends StatelessWidget {
+  const GlassButton(this.icon, this.tip, this.onTap, {super.key});
+  final IconData icon;
+  final String tip;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext c) {
+    final l = Look.of(c);
+    return Tooltip(
+      message: tip,
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: l.pane,
+          shape: CircleBorder(side: BorderSide(color: l.edge)),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox.square(dimension: 46, child: Icon(icon, size: 22, color: onTap == null ? l.soft.withValues(alpha: .4) : l.ink)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Heading extends StatelessWidget {
+  const Heading(this.text, {super.key, this.size = 28});
+  final String text;
+  final double size;
+  @override
+  Widget build(BuildContext c) => Semantics(
+    header: true,
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(
+        text,
+        maxLines: 1,
+        style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, letterSpacing: -.4),
+      ),
     ),
   );
 }
 
-/// A second-level page with a plain back button.
+/// One settings line: icon, name, small help, and a value or switch.
+class Item extends StatelessWidget {
+  const Item(this.icon, this.title, {super.key, this.help, this.value, this.on, this.onSwitch, this.onTap, this.lead});
+  final IconData? icon;
+  final Widget? lead;
+  final String title;
+  final String? help, value;
+  final bool? on;
+  final ValueChanged<bool>? onSwitch;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext c) {
+    final l = Look.of(c);
+    return MergeSemantics(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: on == null ? onTap : () => onSwitch?.call(!on!),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Row(
+              children: [
+                if (lead != null) Padding(padding: const EdgeInsets.only(right: 12), child: lead),
+                if (icon != null)
+                  Container(
+                    width: 32,
+                    height: 32,
+                    margin: const EdgeInsets.only(right: 12),
+                    decoration: BoxDecoration(
+                      color: l.accent.withValues(alpha: l.dark ? .22 : .5),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(icon, size: 18, color: l.ink),
+                  ),
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      if (help != null) Text(help!, style: TextStyle(color: l.soft, fontSize: 13, height: 1.3)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (on != null)
+                  CupertinoSwitch(value: on!, onChanged: onSwitch, activeTrackColor: l.dark ? const Color(0xFF30B566) : const Color(0xFF2E9F5B))
+                else ...[
+                  if (value != null)
+                    Tail(
+                      child: Text(
+                        value!,
+                        textAlign: TextAlign.right,
+                        style: TextStyle(color: l.soft, fontSize: 15),
+                      ),
+                    ),
+                  Icon(Icons.chevron_right_rounded, size: 21, color: l.soft),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A second-level page with a round back button.
 class SubPage extends StatelessWidget {
   const SubPage({super.key, required this.title, required this.children, this.bottom});
   final String title;
   final List<Widget> children;
   final Widget? bottom;
   @override
-  Widget build(BuildContext c) {
-    final g = Look.of(c).onGround;
-    return Scaffold(
-      body: SafeArea(
+  Widget build(BuildContext c) => Scaffold(
+    body: Ground(
+      child: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 20, 10),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
               child: Row(
                 children: [
-                  IconButton(
-                    tooltip: StoreScope.of(c).t('back'),
-                    onPressed: () => Navigator.maybePop(c),
-                    icon: Icon(Icons.arrow_back, color: g),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: TextStyle(color: g, fontSize: 24, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ),
+                  GlassButton(Icons.arrow_back_ios_new_rounded, StoreScope.of(c).t('back'), () => Navigator.maybePop(c)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Heading(title, size: 24)),
                 ],
               ),
             ),
             Expanded(
-              child: ListView(padding: const EdgeInsets.only(bottom: 20), children: children),
+              child: ListView(padding: const EdgeInsets.only(bottom: 24), children: children),
             ),
-            if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12), child: bottom),
+            if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 14), child: bottom),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }
+
+/// Room kept free under a list for the floating tab bar.
+double barRoom(BuildContext c) => 92 + MediaQuery.viewPaddingOf(c).bottom;
 
 void go(BuildContext c, Widget page) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => page));
 
@@ -469,30 +754,90 @@ void say(BuildContext c, String text) => ScaffoldMessenger.of(c)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(text)));
 
-Future<bool> confirmBox(BuildContext c, String title, String body, String yes) async {
-  final s = StoreScope.read(c);
-  return await showDialog<bool>(
-        context: c,
-        builder: (d) => AlertDialog(
-          title: Text(title),
-          content: Text(body),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(d, false),
-              child: Text(s.t('cancel'), style: const TextStyle(color: ink)),
+/// A sheet of frosted glass from the bottom of the screen.
+Future<T?> sheet<T>(BuildContext c, WidgetBuilder build) => showModalBottomSheet<T>(
+  context: c,
+  isScrollControlled: true,
+  useSafeArea: true,
+  backgroundColor: Colors.transparent,
+  elevation: 0,
+  barrierColor: Colors.black38,
+  builder: (x) => Frost(
+    radius: const BorderRadius.vertical(top: Radius.circular(32)),
+    color: Look.of(x).solid.withValues(alpha: .86),
+    child: Material(
+      color: Colors.transparent,
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 38,
+              height: 5,
+              margin: const EdgeInsets.only(top: 10, bottom: 6),
+              decoration: BoxDecoration(color: Look.of(x).soft.withValues(alpha: .4), borderRadius: BorderRadius.circular(3)),
             ),
-            TextButton(
-              onPressed: () => Navigator.pop(d, true),
-              child: Text(
-                yes,
-                style: const TextStyle(color: moneyOut, fontWeight: FontWeight.w700),
-              ),
-            ),
+            Flexible(child: build(x)),
           ],
         ),
-      ) ??
-      false;
-}
+      ),
+    ),
+  ),
+);
+
+/// Picks one of a few named things.
+Future<T?> choose<T>(BuildContext c, String title, Map<T, String> options, {T? value}) => sheet<T>(
+  c,
+  (d) => ListView(
+    shrinkWrap: true,
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+    children: [
+      Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      if (options.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text(StoreScope.read(d).t('nothing'))),
+      for (final e in options.entries)
+        Semantics(
+          selected: e.key == value,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => Navigator.pop(d, e.key),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 54),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(e.value, style: TextStyle(fontSize: 17, fontWeight: e.key == value ? FontWeight.w700 : FontWeight.w500)),
+                  ),
+                  if (e.key == value) const Icon(Icons.check_rounded),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ],
+  ),
+);
+
+Future<bool> confirmBox(BuildContext c, String title, String body, String yes) async =>
+    await showDialog<bool>(
+      context: c,
+      builder: (d) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: Text(StoreScope.read(c).t('cancel'))),
+          TextButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(
+              yes,
+              style: TextStyle(color: Look.of(c).moneyOut, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
 /// Asks for one line of text. An empty answer is allowed; null means cancelled.
 Future<String?> askText(BuildContext c, String title, {String initial = '', bool number = false, String? help, String? other}) =>
@@ -543,17 +888,17 @@ class _AskState extends State<_Ask> {
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() {}),
             onSubmitted: (v) => ok ? Navigator.pop(c, v) : null,
-            style: widget.number ? figures(26, color: ink) : const TextStyle(color: ink, fontSize: 18),
+            style: widget.number ? figures(28) : const TextStyle(fontSize: 18),
             decoration: InputDecoration(
               suffixText: widget.number ? s.t('birr') : null,
-              suffixStyle: const TextStyle(color: soft, fontSize: 16),
+              suffixStyle: TextStyle(color: Look.of(c).soft, fontSize: 16),
               counterText: '',
             ),
           ),
           if (widget.help != null)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(widget.help!, style: const TextStyle(color: soft, fontSize: 14)),
+              child: Text(widget.help!, style: TextStyle(color: Look.of(c).soft, fontSize: 14)),
             ),
         ],
       ),
@@ -561,18 +906,12 @@ class _AskState extends State<_Ask> {
         if (widget.other != null)
           TextButton(
             onPressed: () => Navigator.pop(c, '\u0000'),
-            child: Text(widget.other!, style: const TextStyle(color: moneyOut)),
+            child: Text(widget.other!, style: TextStyle(color: Look.of(c).moneyOut)),
           ),
-        TextButton(
-          onPressed: () => Navigator.pop(c),
-          child: Text(s.t('cancel'), style: const TextStyle(color: ink)),
-        ),
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(s.t('cancel'))),
         TextButton(
           onPressed: ok ? () => Navigator.pop(c, ctl.text) : null,
-          child: Text(
-            s.t('save'),
-            style: TextStyle(color: ok ? ink : soft, fontWeight: FontWeight.w700),
-          ),
+          child: Text(s.t('save'), style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
       ],
     );

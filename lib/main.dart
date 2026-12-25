@@ -15,6 +15,7 @@ import 'ui/add.dart';
 import 'ui/budget.dart';
 import 'ui/home.dart';
 import 'ui/kit.dart';
+import 'ui/notices.dart';
 import 'ui/onboarding.dart';
 
 Future<Store> _open() async {
@@ -30,7 +31,8 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   final store = await _open();
-  store.native.onSms(store.syncAfterSms);
+  if (store.onboarded) await store.secure();
+  store.native.listen(sms: store.syncAfterSms, daily: () => sendDaily(store));
   runApp(SantimMapApp(store));
 }
 
@@ -43,20 +45,28 @@ Future<void> backgroundSync() async {
     final s = await _open();
     await s.syncAfterSms(
       found: (fresh) async {
+        await budgetAlert(s);
         if (!s.notifications) return;
         final t = fresh.first;
         await native.notify(
-          '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney || s.lock ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
-          s.lock
-              ? ''
-              : fresh.length > 1
-              ? '+${fresh.length - 1}'
-              : s.title(t),
+          '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney || !s.notifyAmounts ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
+          fresh.length > 1 ? '+${fresh.length - 1}' : s.title(t),
         );
       },
     );
   } finally {
     await native.backgroundDone();
+  }
+}
+
+/// Runs without a screen once a day for the spending message.
+@pragma('vm:entry-point')
+Future<void> dailySummary() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await sendDaily(await _open());
+  } finally {
+    await const Native().backgroundDone();
   }
 }
 
@@ -69,24 +79,38 @@ class SantimMapApp extends StatelessWidget {
     builder: (_, _) => MaterialApp(
       title: 'SantimMap',
       debugShowCheckedModeBanner: false,
-      theme: theme(Look.light, Brightness.light),
-      darkTheme: theme(Look.dark, Brightness.dark),
+      theme: theme(Look(accents[store.accent] ?? accents['sun']!, dark: false, clear: store.glass)),
+      darkTheme: theme(Look(accents[store.accent] ?? accents['sun']!, dark: true, clear: store.glass)),
       themeMode: switch (store.theme) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
         _ => ThemeMode.system,
       },
-      builder: (c, child) => StoreScope(
-        store: store,
-        child: LockGate(child: child!),
-      ),
+      builder: (c, child) {
+        final phone = MediaQuery.textScalerOf(c), dark = Theme.of(c).brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+            statusBarColor: Colors.transparent,
+            systemNavigationBarColor: Colors.transparent,
+            systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: MediaQuery(
+            data: MediaQuery.of(c).copyWith(textScaler: store.textSize == 1 ? phone : TextScaler.linear(phone.scale(16) / 16 * store.textSize)),
+            child: StoreScope(
+              store: store,
+              child: LockGate(child: child!),
+            ),
+          ),
+        );
+      },
       home: store.onboarded ? const Shell() : const Onboarding(),
     ),
   );
 }
 
 /// Covers the app until the phone's own PIN or fingerprint check passes. It
-/// closes again whenever the app has been away for more than half a minute.
+/// closes again when the app has been away for longer than the chosen time.
 class LockGate extends StatefulWidget {
   const LockGate({super.key, required this.child});
   final Widget child;
@@ -106,9 +130,19 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (shut) ask();
-      unawaited(s.sync());
+      unawaited(begin());
     });
+  }
+
+  Future<void> begin() async {
+    if (shut) await ask();
+    await s.planDaily();
+    await s.sync();
+    // People who had the app before the daily message get asked once.
+    if (!shut && s.onboarded && !s.askedNotify) {
+      await s.set('askedNotify', '1');
+      await s.native.askNotify();
+    }
   }
 
   @override
@@ -119,11 +153,11 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused) away ??= s.now();
+    if (state == AppLifecycleState.paused && !s.outside) away ??= s.now();
     if (state == AppLifecycleState.resumed) {
-      final gone = away == null ? 0 : s.now().difference(away!).inSeconds;
+      final gone = away == null ? -1 : s.now().difference(away!).inSeconds;
       away = null;
-      if (s.lock && !asking && gone > 30) setState(() => shut = true);
+      if (s.lock && !asking && gone >= s.lockAfter) setState(() => shut = true);
       if (shut && !asking) ask();
       unawaited(s.sync());
     }
@@ -144,7 +178,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   bool? private;
   @override
   Widget build(BuildContext c) {
-    final st = StoreScope.of(c), g = Look.of(c).onGround;
+    final st = StoreScope.of(c);
     if (private != st.lock) {
       private = st.lock;
       unawaited(st.native.setPrivate(st.lock));
@@ -160,18 +194,19 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
         ),
         if (shut)
           Material(
-            color: Look.of(c).ground,
-            child: SafeArea(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(32),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.lock_outline, size: 48, color: g),
-                      const SizedBox(height: 24),
-                      Big(st.t('unlock'), () => asking ? null : ask(), onGround: true),
-                    ],
+            child: Ground(
+              child: SafeArea(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(width: 96, height: 96, decoration: glassBox(Look.of(c), 48), child: const Icon(Icons.fingerprint_rounded, size: 52)),
+                        const SizedBox(height: 28),
+                        Big(st.t('unlock'), () => asking ? null : ask()),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -198,102 +233,136 @@ class _ShellState extends State<Shell> {
 
   @override
   Widget build(BuildContext c) {
-    final s = StoreScope.of(c), look = Look.of(c);
-    const tabs = [('Home', Icons.receipt_long_outlined), ('Activity', Icons.list_alt), ('Budget', Icons.grid_view), ('Add', Icons.add)];
+    final s = StoreScope.of(c), l = Look.of(c);
+    const tabs = [('Home', Icons.home_rounded), ('Activity', Icons.receipt_long_rounded), ('Budget', Icons.donut_large_rounded), ('Add', Icons.add_circle_rounded)];
+    final low = MediaQuery.viewPaddingOf(c).bottom;
     return PopScope(
       canPop: at == 0,
       onPopInvokedWithResult: (done, _) => done ? null : to(0),
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: (Theme.of(c).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
-          statusBarColor: Colors.transparent,
-          systemNavigationBarColor: ink,
-          systemNavigationBarIconBrightness: Brightness.light,
-        ),
-        child: Scaffold(
-          body: SafeArea(
-            bottom: false,
-            child: Stack(
-              children: [
-                switch (at) {
+      child: Scaffold(
+        resizeToAvoidBottomInset: false,
+        body: Ground(
+          child: Stack(
+            children: [
+              SafeArea(
+                bottom: false,
+                child: switch (at) {
                   0 => HomePage(onBudget: () => to(2)),
                   1 => ActivityPage(cat: cat, onClearCat: () => to(1)),
                   2 => BudgetPage(onCat: (id) => to(1, c: id)),
                   _ => AddPage(onDone: () => to(0)),
                 },
-                if (s.undo != null && at != 3)
-                  Positioned(
-                    left: 14,
-                    right: 14,
-                    bottom: 12,
+              ),
+              if (s.undo != null && at != 3)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: low + 90,
+                  child: Frost(
+                    radius: BorderRadius.circular(24),
                     child: Material(
-                      color: ink,
-                      elevation: 6,
+                      color: Colors.transparent,
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 16, right: 4),
+                        padding: const EdgeInsets.only(left: 18, right: 6),
                         child: Row(
                           children: [
                             Expanded(
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(s.t('saved'), style: const TextStyle(color: Colors.white, fontSize: 16)),
-                              ),
+                              child: Semantics(liveRegion: true, child: Text(s.t('saved'), style: const TextStyle(fontSize: 16))),
                             ),
                             TextButton(
                               onPressed: s.undo,
-                              child: Text(
-                                s.t('undo'),
-                                style: const TextStyle(color: Color(0xFFFFCF24), fontSize: 16, fontWeight: FontWeight.w700),
-                              ),
+                              child: Text(s.t('undo'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                             ),
                           ],
                         ),
                       ),
                     ),
                   ),
-              ],
-            ),
-          ),
-          bottomNavigationBar: Material(
-            color: ink,
-            child: SafeArea(
-              top: false,
-              child: Row(
-                children: [
-                  for (final (i, (name, icon)) in tabs.indexed)
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: at == i,
-                        child: Material(
-                          color: at == i ? look.ground : ink,
-                          child: InkWell(
-                            onTap: () => to(i),
-                            child: MediaQuery.withClampedTextScaling(
-                              maxScaleFactor: 1.25,
-                              child: ConstrainedBox(
-                                constraints: const BoxConstraints(minHeight: 62),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(icon, size: 22, color: at == i ? look.onGround : Colors.white),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      s.t(name),
-                                      maxLines: 1,
-                                      style: TextStyle(color: at == i ? look.onGround : Colors.white, fontSize: 13, fontWeight: at == i ? FontWeight.w700 : FontWeight.w500),
+                ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: low + 12,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(34),
+                    boxShadow: const [BoxShadow(color: Color(0x29000000), blurRadius: 24, offset: Offset(0, 8), blurStyle: BlurStyle.outer)],
+                  ),
+                  child: Frost(
+                    child: Material(
+                      color: Colors.transparent,
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.2,
+                        child: Padding(
+                          padding: const EdgeInsets.all(5),
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
+                                child: AnimatedAlign(
+                                  duration: MediaQuery.disableAnimationsOf(c) ? Duration.zero : const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                  alignment: Alignment(-1 + 2 * at / 3, 0),
+                                  child: FractionallySizedBox(
+                                    widthFactor: .25,
+                                    heightFactor: 1,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(
+                                        color: l.accent.withValues(alpha: l.dark ? .28 : .75),
+                                        borderRadius: BorderRadius.circular(28),
+                                      ),
                                     ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
+                              Row(
+                                children: [
+                                  for (final (i, (name, icon)) in tabs.indexed)
+                                    Expanded(
+                                      child: Semantics(
+                                        button: true,
+                                        selected: at == i,
+                                        child: InkWell(
+                                          borderRadius: BorderRadius.circular(28),
+                                          onTap: () => to(i),
+                                          child: SizedBox(
+                                            height: 58,
+                                            child: Column(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Badge(
+                                                  isLabelVisible: i == 1 && s.attention > 0,
+                                                  backgroundColor: l.moneyOut,
+                                                  smallSize: 8,
+                                                  child: Icon(icon, size: 24, color: at == i ? l.ink : l.soft),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  s.t(name),
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    color: at == i ? l.ink : l.soft,
+                                                    fontSize: 12.5,
+                                                    height: 1.2,
+                                                    fontWeight: at == i ? FontWeight.w700 : FontWeight.w500,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

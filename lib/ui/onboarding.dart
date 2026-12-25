@@ -1,77 +1,111 @@
 import 'package:flutter/material.dart';
 
+import '../core/store.dart';
 import 'kit.dart';
 import 'settings.dart';
 
-class Onboarding extends StatelessWidget {
+class Onboarding extends StatefulWidget {
   const Onboarding({super.key});
   @override
+  State<Onboarding> createState() => _OnboardingState();
+}
+
+class _OnboardingState extends State<Onboarding> {
+  bool picking = false, busy = false;
+
+  Future<void> finish(Store s, {required bool sms}) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      await s.native.askNotify();
+      await s.set('askedNotify', '1');
+      await s.secure();
+      if (sms) {
+        await s.set('sms', '1');
+        await s.sync();
+      }
+      await s.set('onboarded', '1');
+      await s.planDaily();
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext c) {
-    final s = StoreScope.of(c), g = Look.of(c).onGround;
-    Widget ex(String n, int v, bool isIn) => Line(n, '', child: Money(v, isIn: isIn));
+    final s = StoreScope.of(c), l = Look.of(c);
+    Widget point(IconData i, String t) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        children: [
+          Icon(i, size: 22),
+          const SizedBox(width: 14),
+          Expanded(child: Text(t, style: const TextStyle(height: 1.35))),
+        ],
+      ),
+    );
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (c, b) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: b.maxHeight),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () => s.set('lang', s.am ? 'en' : 'am'),
-                          child: Text(
-                            s.am ? 'English' : 'አማርኛ',
-                            style: TextStyle(color: g, fontSize: 16, fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                      Container(
-                        height: 10,
-                        margin: const EdgeInsets.symmetric(horizontal: 10),
-                        decoration: BoxDecoration(color: g, borderRadius: BorderRadius.circular(5)),
-                      ),
-                      Paper(
-                        title: s.t('example'),
+      body: Ground(
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (c, b) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: b.maxHeight),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 16, 20),
+                      child: Row(
                         children: [
-                          ex(s.t('salary'), 2450000, true),
-                          ex(s.t('market'), 184000, false),
-                          ex(s.t('ride'), 32000, false),
-                          Line(s.t('left'), s.hideMoney ? '••••' : '22,340', strong: true),
+                          const Expanded(child: Heading('SantimMap', size: 22)),
+                          Pill(s.am ? 'English' : 'አማርኛ', onTap: () => s.set('lang', s.am ? 'en' : 'am')),
                         ],
                       ),
-                    ],
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                    child: Column(
+                    ),
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(
-                          s.t('welcome'),
-                          textScaler: MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.3),
-                          style: TextStyle(color: g, fontSize: 32, height: s.am ? 1.35 : 1.12, fontWeight: FontWeight.w700, letterSpacing: s.am ? 0 : -.8),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                          child: Text(
+                            s.t(picking ? 'pickBanks' : 'welcome'),
+                            textScaler: MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.3),
+                            style: TextStyle(fontSize: 34, height: s.am ? 1.35 : 1.12, fontWeight: FontWeight.w700, letterSpacing: s.am ? 0 : -.8),
+                          ),
                         ),
-                        const SizedBox(height: 12),
-                        Text('${s.t('private')} ${s.t('reads')}', style: TextStyle(color: g, fontSize: 16, height: 1.45)),
-                        const SizedBox(height: 20),
-                        Big(s.t('allow'), () async {
-                          await turnOnSms(c);
-                          // Move on only when it worked, or the person can pick the other way.
-                          if (s.useSms) await s.set('onboarded', '1');
-                        }, onGround: true),
-                        const SizedBox(height: 10),
-                        Big(s.t('byHand'), () => s.set('onboarded', '1'), quiet: true, onGround: true),
+                        if (picking)
+                          const BankPicker()
+                        else
+                          Paper(children: [point(Icons.sms_rounded, s.t('reads')), point(Icons.wifi_off_rounded, s.t('private')), point(Icons.fingerprint_rounded, s.t('locks'))]),
                       ],
                     ),
-                  ),
-                ],
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: picking
+                          ? Big(s.t(busy ? 'reading' : 'continue'), busy ? null : () => finish(s, sms: true))
+                          : Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Big(s.t('allow'), () async {
+                                  // Move on only when it worked, or the person can pick the other way.
+                                  if (await askSmsAccess(c) && mounted) setState(() => picking = true);
+                                }),
+                                const SizedBox(height: 10),
+                                TextButton(
+                                  style: TextButton.styleFrom(minimumSize: const Size(0, 50)),
+                                  onPressed: busy ? null : () => finish(s, sms: false),
+                                  child: Text(
+                                    s.t('byHand'),
+                                    style: TextStyle(color: l.ink, fontSize: 16, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -30,9 +30,13 @@ object Shared {
                 val since = call.argument<Number>("since")!!.toLong()
                 work(result) { inbox(c, senders, since) }
             }
-            "senderNames" -> work(result) { senderNames(c) }
+            "senders" -> work(result) { senders(c) }
             "notify" -> {
-                notify(c, call.argument<String>("title")!!, call.argument<String>("text")!!)
+                notify(c, call.argument<String>("title")!!, call.argument<String>("text")!!, call.argument<String>("kind")!!)
+                result.success(null)
+            }
+            "setDaily" -> {
+                Daily.set(c, call.argument<Boolean>("on")!!, call.argument<Int>("minutes")!!)
                 result.success(null)
             }
             "setWidget" -> {
@@ -71,25 +75,35 @@ object Shared {
         return out
     }
 
-    private fun senderNames(c: Context): List<String> {
-        val out = LinkedHashSet<String>()
+    private fun senders(c: Context): List<Map<String, Any>> {
+        val count = LinkedHashMap<String, Int>()
+        val last = HashMap<String, Long>()
         if (!canRead(c)) return emptyList()
-        c.contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS), null, null, "date DESC")?.use {
+        val cols = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.DATE)
+        c.contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, cols, null, null, "date DESC")?.use {
             while (it.moveToNext()) {
                 val s = it.getString(0) ?: continue
                 // Leave out people's phone numbers. Banks use names or short codes.
-                if (s.count { ch -> ch.isDigit() } < 7) out.add(s)
+                if (s.count { ch -> ch.isDigit() } >= 7) continue
+                count[s] = (count[s] ?: 0) + 1
+                if (s !in last) last[s] = it.getLong(1)
             }
         }
-        return out.toList()
+        return count.map { mapOf("name" to it.key, "count" to it.value, "last" to last[it.key]!!) }
     }
 
-    private fun notify(c: Context, title: String, text: String) {
+    private fun notify(c: Context, title: String, text: String, kind: String) {
         val m = c.getSystemService(NotificationManager::class.java)
-        m.createNotificationChannel(NotificationChannel("payments", c.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT))
+        val (id, name) = when (kind) {
+            "daily" -> 2 to R.string.channel_daily
+            "budget" -> 3 to R.string.channel_budget
+            else -> 1 to R.string.channel
+        }
+        m.createNotificationChannel(NotificationChannel(kind, c.getString(name), NotificationManager.IMPORTANCE_DEFAULT))
         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val hidden = Notification.Builder(c, "payments").setSmallIcon(R.drawable.ic_slip).setContentTitle(c.getString(R.string.app_name)).build()
-        m.notify(1, Notification.Builder(c, "payments").setSmallIcon(R.drawable.ic_slip).setContentTitle(title).setContentText(text)
+        val hidden = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_slip).setContentTitle(c.getString(R.string.app_name)).build()
+        m.notify(id, Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_slip).setContentTitle(title).setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden).setAutoCancel(true).setContentIntent(open(c)).build())
     }
 

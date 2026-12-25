@@ -32,63 +32,46 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext c) {
     final s = StoreScope.of(c), look = Look.of(c);
     final cards = <Account?>[null, if (s.accounts.length > 1) ...s.accounts];
-    final n = s.now();
+    final n = s.now(), day = Period.day(n);
     final today = [
       for (final t in s.txs)
-        if (DateUtils.isSameDay(t.at, n)) t,
+        if (day.contains(t.at)) t,
     ];
-    final sorting = s.unsorted.length;
+    final limit = s.limit;
     return RefreshIndicator(
-      color: ink,
       onRefresh: () => s.sync(),
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: EdgeInsets.only(bottom: barRoom(c)),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 8, 4),
+            padding: const EdgeInsets.fromLTRB(20, 8, 16, 12),
             child: Row(
               children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      'SantimMap',
-                      maxLines: 1,
-                      style: TextStyle(color: look.onGround, fontSize: 19, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
+                const Expanded(child: Heading('SantimMap', size: 26)),
                 if (s.syncing)
                   Padding(
                     padding: const EdgeInsets.all(12),
                     child: SizedBox.square(
                       dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: look.onGround, semanticsLabel: s.t('reading')),
+                      child: CircularProgressIndicator(strokeWidth: 2.5, color: look.ink, semanticsLabel: s.t('reading')),
                     ),
                   ),
-                IconButton(
-                  tooltip: s.t('People'),
-                  onPressed: () => go(c, const PeoplePage()),
-                  icon: Icon(Icons.people_outline, color: look.onGround),
-                ),
-                IconButton(
-                  tooltip: s.t('Settings'),
-                  onPressed: () => go(c, const SettingsPage()),
-                  icon: Icon(Icons.settings_outlined, color: look.onGround),
-                ),
+                GlassButton(Icons.people_rounded, s.t('People'), () => go(c, const PeoplePage())),
+                const SizedBox(width: 8),
+                GlassButton(Icons.settings_rounded, s.t('Settings'), () => go(c, const SettingsPage())),
               ],
             ),
           ),
           LayoutBuilder(
             builder: (c, b) => SizedBox(
-              height: (min(b.maxWidth, 460) * .9 - 12) * 53.98 / 85.6 + 20,
+              height: (min(b.maxWidth, 460) * .9 - 12) * 53.98 / 85.6 + 34,
               child: PageView(
                 controller: pages,
                 onPageChanged: (i) => setState(() => at = i),
                 children: [
                   for (final a in cards)
-                    Center(
+                    Align(
+                      alignment: Alignment.topCenter,
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         child: ConstrainedBox(
@@ -107,164 +90,103 @@ class _HomePageState extends State<HomePage> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   for (var i = 0; i < cards.length; i++)
-                    Container(width: i == at.clamp(0, cards.length - 1) ? 18 : 6, height: 6, margin: const EdgeInsets.fromLTRB(3, 2, 3, 12), color: look.onGround),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      width: i == at.clamp(0, cards.length - 1) ? 20 : 7,
+                      height: 7,
+                      margin: const EdgeInsets.fromLTRB(3, 0, 3, 16),
+                      decoration: BoxDecoration(
+                        color: look.ink.withValues(alpha: i == at ? 1 : .28),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
                 ],
               ),
             ),
-          // The card sits in the machine and the receipts come out below it.
-          Container(
-            height: 10,
-            margin: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(color: look.onGround, borderRadius: BorderRadius.circular(5)),
-          ),
-          ClipRect(
-            child: _Print(
-              child: Paper(
-                title: '${s.t('today')}, ${dayLabel(n, am: s.am, ethiopian: s.ethiopian)}',
-                children: [
-                  if (s.txs.isEmpty) ...[
-                    Text(s.t('none'), style: const TextStyle(fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 4),
-                    Text(s.t('noneHelp'), style: const TextStyle(height: 1.45)),
-                  ] else if (today.isEmpty)
-                    Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(s.t('nothingToday')))
-                  else ...[
-                    for (final t in today.take(5)) TxRow(t),
-                    _InOut(Sums(today)),
+          if (s.useSms && !s.smsAllowed && !s.syncing) _Notice(Icons.sms_failed_rounded, s.t('smsOff'), () => turnOnSms(c)),
+          if (s.syncFailed) _Notice(Icons.refresh_rounded, s.t('syncFailed'), s.sync),
+          if (s.shows('spend'))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _Spent(s.t('thisWeek'), s.week, () => go(c, const WherePage(weekly: true)))),
+                    const SizedBox(width: 12),
+                    Expanded(child: _Spent(s.t('thisMonth'), s.month, () => go(c, const WherePage()))),
                   ],
-                ],
+                ),
               ),
             ),
-          ),
-          if (s.useSms && !s.smsAllowed && !s.syncing) _Strip(Icons.sms_failed_outlined, s.t('smsOff'), () => turnOnSms(c)),
-          if (s.syncFailed) _Strip(Icons.refresh, s.t('syncFailed'), s.sync),
-          if (sorting > 0) _Strip(Icons.label_outline, '$sorting ${s.t('toSort')}', () => go(c, const SortPage())),
-          if (s.attention > 0) _Strip(Icons.fact_check_outlined, '${s.attention} ${s.t('toCheck')}', () => go(c, const CheckPage())),
-          Paper(
-            title: monthLabel(s.period, am: s.am, ethiopian: s.ethiopian),
-            trailing: const Icon(Icons.chevron_right, size: 20),
-            onTap: () => go(c, const WherePage()),
-            children: [
-              FlowBars(s.month),
-              const SizedBox(height: 6),
-              const Dashes(),
-              if (s.limit == null) ...[
-                const SizedBox(height: 12),
-                Text(s.t('limitHelp')),
-                const SizedBox(height: 10),
-                Big(s.t('setLimit'), widget.onBudget),
-              ] else ...[
-                Line(s.t(s.left! < 0 ? 'over' : 'left'), s.hideMoney ? '••••' : fmt(s.left!), strong: true),
-                Line(s.t('perDay'), s.hideMoney ? '••••' : whole(s.perDay!)),
+          if (limit != null && s.shows('budget'))
+            Paper(
+              title: s.t('Budget'),
+              trailing: Text(s.hid('${(s.month.spent * 100 / limit).round()}%'), style: figures(15, weight: FontWeight.w700)),
+              onTap: widget.onBudget,
+              children: [
+                Bar(s.month.spent / limit, s.left! < 0 ? look.moneyOut : look.accent, height: 10),
+                const SizedBox(height: 8),
+                Line(s.t(s.left! < 0 ? 'over' : 'left'), s.hid(fmt(s.left!.abs()))),
+                Line(s.t('perDay'), s.hid(whole(s.perDay!))),
               ],
-            ],
-          ),
+            ),
+          if (s.shows('today'))
+            Paper(
+              title: '${s.t('today')}, ${dayLabel(n, am: s.am, ethiopian: s.ethiopian)}',
+              children: [
+                if (s.txs.isEmpty) ...[
+                  Text(s.t('none'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  Text(s.t('noneHelp'), style: const TextStyle(height: 1.45)),
+                ] else if (today.isEmpty)
+                  Text(s.t('nothingToday'), style: TextStyle(color: look.soft))
+                else ...[
+                  InOut(s.today),
+                  const Hair(),
+                  for (final t in today.take(5)) TxRow(t),
+                ],
+              ],
+            ),
         ],
       ),
     );
   }
 }
 
-class _InOut extends StatelessWidget {
-  const _InOut(this.s);
-  final Sums s;
+/// What went out in one stretch of time, with what came in below it.
+class _Spent extends StatelessWidget {
+  const _Spent(this.name, this.sums, this.onTap);
+  final String name;
+  final Sums sums;
+  final VoidCallback onTap;
   @override
   Widget build(BuildContext c) {
-    final st = StoreScope.of(c);
-    return Column(
+    final s = StoreScope.of(c), soft = Look.of(c).soft;
+    return Paper(
+      margin: EdgeInsets.zero,
+      onTap: onTap,
       children: [
+        Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 8),
+        Text(s.t('spent'), style: TextStyle(color: soft, fontSize: 13)),
+        Money(sums.spent, isIn: false, size: 22),
         const SizedBox(height: 6),
-        const Dashes(),
-        if (s.income > 0) Line(st.t('in'), '', child: Money(s.income, isIn: true, size: 15)),
-        if (s.spent > 0) Line(st.t('out'), '', child: Money(s.spent, isIn: false, size: 15)),
+        Text(s.t('in'), style: TextStyle(color: soft, fontSize: 13)),
+        Money(sums.income, isIn: true, size: 15),
       ],
     );
   }
 }
 
-/// Money in and money out drawn to the same scale, so neither is hidden.
-class FlowBars extends StatelessWidget {
-  const FlowBars(this.sums, {super.key});
-  final Sums sums;
-  @override
-  Widget build(BuildContext c) {
-    final s = StoreScope.of(c), top = max(1, max(sums.income, sums.spent));
-    Widget bar(int v, bool isIn) => Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(child: Text(s.t(isIn ? 'in' : 'out'), style: figures(14))),
-              Money(v, isIn: isIn, size: 16),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Container(
-            height: 12,
-            color: const Color(0x1417181C),
-            alignment: Alignment.centerLeft,
-            child: FractionallySizedBox(
-              widthFactor: v / top,
-              child: Container(color: isIn ? moneyIn : moneyOut),
-            ),
-          ),
-        ],
-      ),
-    );
-    return Column(children: [bar(sums.income, true), bar(sums.spent, false), const SizedBox(height: 8)]);
-  }
-}
-
-class _Strip extends StatelessWidget {
-  const _Strip(this.icon, this.text, this.onTap);
+class _Notice extends StatelessWidget {
+  const _Notice(this.icon, this.text, this.onTap);
   final IconData icon;
   final String text;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext c) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-    child: Material(
-      color: ink,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 54),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Icon(icon, color: Colors.white, size: 21),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    text,
-                    style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
-                  ),
-                ),
-                const Icon(Icons.arrow_forward, color: Colors.white, size: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
+  Widget build(BuildContext c) => Paper(
+    onTap: onTap,
+    children: [Item(icon, text, onTap: onTap)],
   );
-}
-
-/// Slides the receipt out of the slot once, unless the phone asks for less motion.
-class _Print extends StatelessWidget {
-  const _Print({required this.child});
-  final Widget child;
-  @override
-  Widget build(BuildContext c) => MediaQuery.disableAnimationsOf(c)
-      ? child
-      : TweenAnimationBuilder<double>(
-          tween: Tween(begin: -.7, end: 0),
-          duration: const Duration(milliseconds: 520),
-          curve: Curves.easeOut,
-          builder: (_, v, w) => FractionalTranslation(translation: Offset(0, v), child: w),
-          child: child,
-        );
 }

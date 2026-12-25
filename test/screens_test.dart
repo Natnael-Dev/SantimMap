@@ -6,11 +6,16 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:santimmap/core/backup.dart';
+import 'package:santimmap/core/calendar.dart';
 import 'package:santimmap/core/ledger.dart';
 import 'package:santimmap/core/native.dart';
+import 'package:santimmap/core/sms_parser.dart';
 import 'package:santimmap/core/store.dart';
 import 'package:santimmap/main.dart';
+import 'package:santimmap/ui/bank_card.dart';
 import 'package:santimmap/ui/kit.dart';
+import 'package:santimmap/ui/notices.dart';
+import 'package:santimmap/ui/tx_sheet.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fixtures.dart';
@@ -33,10 +38,21 @@ class FakeNative extends Native {
   @override
   Future<List<RawSms>> readInbox(List<String> senders, int since) async => [
     for (final m in inbox)
-      if (m.at >= since) m,
+      if (m.at >= since && senders.contains(normalSender(m.sender))) m,
   ];
   @override
-  Future<List<String>> senderNames() async => ['CBE', 'CBE Alerts', 'Shop'];
+  Future<List<Sender>> senders() async => [
+    (name: 'CBE', count: 12, last: ms(25, 12)),
+    (name: '127', count: 4, last: ms(24, 12)),
+    (name: 'CBE Alerts', count: 1, last: ms(20, 12)),
+    (name: 'Shop', count: 3, last: ms(20, 12)),
+  ];
+  final told = <(String, String, String)>[];
+  @override
+  Future<void> notify(String title, String text, {String kind = 'payments'}) async => told.add((kind, title, text));
+  (bool, int)? plan;
+  @override
+  Future<void> setDaily(bool on, int minutes) async => plan = (on, minutes);
   @override
   Future<bool> saveFile(String name, Uint8List bytes) async {
     file = bytes;
@@ -102,7 +118,6 @@ void main() {
   setUpAll(() async {
     for (final (f, weights) in [
       ('Instrument', [400, 500, 600, 700]),
-      ('Martian', [500, 700, 800]),
       ('Ethiopic', [400, 700]),
     ]) {
       final l = FontLoader(f);
@@ -128,6 +143,7 @@ void main() {
       s = await openStore(native);
       if (ready) {
         await s.ledger.put('onboarded', '1');
+        await s.ledger.put('askedNotify', '1');
         await s.ledger.put('sms', '1');
       }
       for (final e in kv.entries) {
@@ -176,7 +192,13 @@ void main() {
     await start(t, ready: false);
     await shot(t, '01-welcome');
     await tap(t, find.text('Read my bank messages'));
+    expect(find.text('Choose your banks'), findsOneWidget);
+    expect(find.textContaining('12 messages'), findsOneWidget);
+    await shot(t, '01b-banks');
+    await tap(t, find.text('Continue'));
     expect(find.text('Budget'), findsOneWidget);
+    expect(s.lock, isTrue, reason: 'locked by default when the phone has a lock');
+    expect(native.plan, (true, 18 * 60), reason: 'daily message on by default');
     expect(s.txs.length, 7);
     await shot(t, '02-home');
     await end(t);
@@ -212,6 +234,7 @@ void main() {
   testWidgets('sort a payment, undo it, then always', (t) async {
     await start(t);
     final n = s.unsorted.length;
+    await tap(t, nav('Activity'));
     await tap(t, find.textContaining('to sort'));
     await shot(t, '04-sort');
     await tap(t, find.text('Family'));
@@ -250,12 +273,22 @@ void main() {
     await start(t);
     await tap(t, nav('Activity'));
     await shot(t, '06-activity');
-    await tap(t, find.textContaining('↓'));
-    expect(find.byType(Paper), findsOneWidget);
-    await tap(t, find.text('All'));
+    expect(find.byKey(const ValueKey('total')), findsOneWidget);
+    await tap(t, find.byType(Pill).at(1));
+    expect(s.sumsOf(s.period).spent, greaterThan(0));
+    expect(
+      find.descendant(of: find.byKey(const ValueKey('total')), matching: find.text('0')),
+      findsOneWidget,
+      reason: 'only money out is left',
+    );
+    await tap(t, find.byType(Pill).at(1));
+    await t.drag(find.byType(ListView), const Offset(0, 900));
+    await t.pumpAndSettle();
+    await tap(t, find.text('Today').first);
+    expect(find.byType(Paper), findsNWidgets(2), reason: 'the total and one day');
     await t.enterText(find.byType(TextField), 'landlord');
     await settle(t);
-    expect(find.byType(Paper), findsOneWidget);
+    expect(find.byType(Paper), findsNWidgets(2), reason: 'a search looks at every day');
     await tap(t, find.text('Example Landlord'));
     expect(find.text('Service charge'), findsOneWidget);
     expect(find.text('Disaster recovery'), findsOneWidget);
@@ -292,7 +325,7 @@ void main() {
     await shot(t, '09-budget-limits');
     await t.drag(find.byType(ListView), const Offset(0, 900));
     await t.pumpAndSettle();
-    await tap(t, find.byIcon(Icons.edit_outlined));
+    await tap(t, find.byIcon(Icons.edit_rounded));
     await tap(t, find.text('Remove limit'));
     expect(s.limit, isNull);
     await end(t);
@@ -314,6 +347,7 @@ void main() {
     );
     expect((s.issues.length, s.gaps.length, s.pairs.length), (1, 1, 1));
     final spent = s.month.spent;
+    await tap(t, nav('Activity'));
     await tap(t, find.textContaining('to check'));
     await shot(t, '10-check');
     await tap(t, find.textContaining('Money went out'));
@@ -350,8 +384,10 @@ void main() {
     await tap(t, find.byTooltip('Back'));
     await t.drag(find.byType(ListView).first, const Offset(0, -600));
     await t.pumpAndSettle();
-    await tap(t, find.byIcon(Icons.chevron_right));
+    await tap(t, find.text('This month').last);
     await shot(t, '12-where');
+    await tap(t, find.text('Week'));
+    await shot(t, '12-where-week');
     await tap(t, find.byTooltip('Back'));
     await t.drag(find.byType(ListView).first, const Offset(0, 900));
     await t.pumpAndSettle();
@@ -362,7 +398,155 @@ void main() {
     await settle(t);
     await tap(t, find.byTooltip('Settings'));
     await shot(t, '14-settings');
+    for (var i = 1; i < 4; i++) {
+      await t.drag(find.byType(ListView).last, const Offset(0, -640));
+      await t.pumpAndSettle();
+      await shot(t, '14-settings-$i');
+    }
     await end(t);
+  });
+
+  testWidgets('the card shows today, Home shows week and month', (t) async {
+    await start(t);
+    // 25 December 2026 is a Friday, so the week began on Monday the 21st.
+    expect((s.today.income, s.today.spent), (0, 9563 + 15061));
+    expect(s.week.spent, 1000 + 9563 + 15061);
+    expect(s.month.spent, greaterThan(s.week.spent));
+    Finder card(String x) => find.descendant(of: find.byType(BankCard).first, matching: find.text(x));
+    expect(card('Today'), findsOneWidget);
+    expect(card('−246.24'), findsOneWidget);
+    expect(find.text('This week'), findsOneWidget);
+    expect(find.textContaining('to sort'), findsNothing);
+    await t.runAsync(() => s.set('cardSpan', 'month'));
+    await t.pumpAndSettle();
+    expect(card('+24,500'), findsOneWidget);
+    await end(t);
+  });
+
+  test('week bounds', () {
+    final d = DateTime(2026, 12, 27, 23, 59); // A Sunday.
+    expect(Period.week(d, sunday: false).start, DateTime(2026, 12, 21));
+    expect(Period.week(d, sunday: true).start, DateTime(2026, 12, 27));
+    expect(Period.week(DateTime(2027), sunday: false).start, DateTime(2026, 12, 28));
+  });
+
+  testWidgets('a bank that is off is not read or counted, and comes back whole', (t) async {
+    await start(t);
+    final all = (s.balance, s.txs.length, s.month.spent);
+    await t.runAsync(() => s.setBank(Bank.cbe, false));
+    expect(s.balance, 3550 + 41020);
+    expect(s.txs.every((x) => s.account(x.accountId).bank != Bank.cbe), isTrue);
+    expect(s.accounts.any((a) => a.bank == Bank.cbe), isFalse);
+    native.inbox = [
+      ...native.inbox,
+      RawSms('CBE', cbeTransfer.replaceFirst('v2-exampleONLY000000001', 'v2-exampleONLY000000077').replaceFirst('640.15', '16,336.95'), ms(25, 13, 30)),
+    ];
+    await t.runAsync(() => s.sync());
+    expect((await t.runAsync(() => s.ledger.txs()))!.length, all.$2, reason: 'not read while off');
+    await t.runAsync(() => s.setBank(Bank.cbe, true));
+    expect((s.balance, s.txs.length, s.month.spent), (all.$1 - 15061, all.$2 + 1, all.$3 + 15061));
+    await tap(t, find.byTooltip('Settings'));
+    await tap(t, find.text('Choose your banks'));
+    await shot(t, '16-banks');
+    await end(t);
+  });
+
+  testWidgets('daily message: words, hidden amounts and off', (t) async {
+    await start(t, kv: {'limit': '2000000'});
+    await t.runAsync(() => sendDaily(s));
+    expect(native.told.single.$1, 'daily');
+    expect(native.told.single.$2, 'Spent today: 246.24 birr');
+    expect(native.told.single.$3, contains('This week: 256.24 birr'));
+    native.told.clear();
+    await t.runAsync(() async {
+      await s.set('hide', '1');
+      await sendDaily(s);
+      expect('${native.told}', isNot(contains(RegExp(r'\d'))));
+      native.told.clear();
+      await s.set('daily', '0');
+      await sendDaily(s);
+      expect(native.told, isEmpty);
+    });
+    await end(t);
+  });
+
+  testWidgets('budget alert comes once at 80% and once at 100%', (t) async {
+    await start(t);
+    await t.runAsync(() async {
+      await budgetAlert(s);
+      expect(native.told, isEmpty, reason: 'no limit set');
+      await s.set('limit', '${s.month.spent * 10 ~/ 9}');
+      await budgetAlert(s);
+      await budgetAlert(s);
+      expect(native.told.single.$2, startsWith('80%'));
+      await s.add(accountId: s.cash.id, isIn: false, amount: s.month.spent);
+      await budgetAlert(s);
+      await budgetAlert(s);
+      expect(native.told.length, 2);
+      expect(native.told.last.$2, contains('used up'));
+    });
+    await end(t);
+  });
+
+  testWidgets('hidden amounts stay hidden on every page', (t) async {
+    await start(t, kv: {'hide': '1', 'limit': '2600000', 'caps': '{"food":100000}'});
+    void none(String where) {
+      for (final w in t.widgetList<Text>(find.byType(Text))) {
+        final x = w.data ?? '';
+        expect(x, isNot(matches(RegExp(r'\d,\d{3}|\d\.\d{2}|^[+−]\d'))), reason: '$where: $x');
+      }
+    }
+
+    none('home');
+    for (final n in ['Activity', 'Budget']) {
+      await tap(t, nav(n));
+      none(n);
+    }
+    await tap(t, nav('Home'));
+    await tap(t, find.text('This month'));
+    none('where');
+    await tap(t, find.byTooltip('Back'));
+    await tap(t, find.byType(TxRow));
+    none('payment');
+    await end(t);
+  });
+
+  testWidgets('leaving locks at once, but the app\'s own file picker does not', (t) async {
+    await start(t, kv: {'lock': '1'});
+    native.unlocks = false;
+    Future<void> leave() async {
+      for (final x in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(x);
+      }
+      await settle(t);
+    }
+
+    s.outside = true;
+    await leave();
+    expect(find.text('Unlock SantimMap'), findsNothing);
+    s.outside = false;
+    await leave();
+    expect(find.text('Unlock SantimMap'), findsOneWidget);
+    await end(t);
+  });
+
+  test('no lock on the phone leaves the app open; a choice is kept', () async {
+    final n = FakeNative()..deviceLock = false;
+    final st = await openStore(n);
+    await st.secure();
+    expect(st.lock, isFalse);
+    n.deviceLock = true;
+    await st.set('lock', '0');
+    await st.secure();
+    expect(st.lock, isFalse, reason: 'the person turned it off');
+    st.dispose();
   });
 
   testWidgets('a message stored late is still found', (t) async {
@@ -421,13 +605,13 @@ void main() {
     testWidgets('every tab lays out: $name', (t) async {
       await start(t, kv: kv, size: size, text: text);
       await shot(t, 'x-$name-home');
-      final icons = [Icons.list_alt, Icons.grid_view, Icons.add];
+      final icons = [Icons.receipt_long_rounded, Icons.donut_large_rounded, Icons.add_circle_rounded];
       for (final (i, n) in ['activity', 'budget', 'add'].indexed) {
-        await tap(t, find.byIcon(icons[i]));
+        await tap(t, find.byIcon(icons[i]).hitTestable());
         await shot(t, 'x-$name-$n');
       }
-      await tap(t, find.byIcon(Icons.receipt_long_outlined));
-      await tap(t, find.byIcon(Icons.settings_outlined));
+      await tap(t, find.byIcon(Icons.home_rounded).hitTestable().last);
+      await tap(t, find.byIcon(Icons.settings_rounded));
       await shot(t, 'x-$name-settings');
       await end(t);
     });

@@ -1,7 +1,7 @@
 name: santimmap
 description: Reads bank SMS on the phone and shows where your money stands.
 publish_to: "none"
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
@@ -36,14 +36,6 @@ flutter:
           weight: 600
         - asset: assets/fonts/Instrument-700.ttf
           weight: 700
-    - family: Martian
-      fonts:
-        - asset: assets/fonts/Martian-500.ttf
-          weight: 500
-        - asset: assets/fonts/Martian-700.ttf
-          weight: 700
-        - asset: assets/fonts/Martian-800.ttf
-          weight: 800
     - family: Ethiopic
       fonts:
         - asset: assets/fonts/Ethiopic-400.ttf

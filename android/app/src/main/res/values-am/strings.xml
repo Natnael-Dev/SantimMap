@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">SantimMap</string>
     <string name="channel">አዲስ ክፍያዎች</string>
+    <string name="channel_daily">የቀን ወጪ</string>
+    <string name="channel_budget">የበጀት ማሳወቂያ</string>
     <string name="widget_daily">በቀን የሚወጣ %1$s ብር</string>
     <string name="widget_have">ያለዎት (ብር)</string>
 </resources>

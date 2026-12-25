@@ -55,7 +55,8 @@ class Store extends ChangeNotifier {
   final Native native;
   final DateTime Function() now;
 
-  List<Account> accounts = [];
+  List<Account> allAccounts = [];
+  List<Account> accounts = []; // Without the banks and accounts the person left out.
   List<Tx> txs = []; // Newest first, without deleted ones.
   List<Issue> issues = [];
   List<Debt> debts = [];
@@ -66,7 +67,7 @@ class Store extends ChangeNotifier {
   List<Pair> pairs = [];
   List<Tx> toCheck = [];
   late Period period;
-  late Sums month;
+  late Sums month, week, today;
   bool smsAllowed = false, syncing = false, syncFailed = false;
   Future<void> Function()? undo;
   Timer? _undoTimer;
@@ -80,6 +81,38 @@ class Store extends ChangeNotifier {
   bool get lock => _kv['lock'] == '1';
   bool get hideMoney => _kv['hide'] == '1';
   bool get notifications => _kv['notify'] == '1';
+  bool get daily => _kv['daily'] != '0';
+
+  /// Minutes after midnight, Ethiopian time (UTC+3).
+  int get dailyAt => int.tryParse(_kv['dailyAt'] ?? '') ?? 18 * 60;
+  bool get budgetAlerts => _kv['budgetAlert'] != '0';
+  bool get notifyAmounts => _kv['notifyAmounts'] != '0';
+  bool get widgetAmounts => _kv['widgetAmounts'] == '1';
+  int get lockAfter => int.tryParse(_kv['lockAfter'] ?? '') ?? 0;
+  bool get sunday => _kv['week'] == 'sun';
+  String get cardSpan => _kv['cardSpan'] ?? 'today';
+  String get accent => _kv['accent'] ?? 'sun';
+  double get textSize => double.tryParse(_kv['scale'] ?? '') ?? 1;
+  bool get glass => _kv['glass'] != '0';
+  bool shows(String part) => _kv['home_$part'] != '0';
+  bool get askedNotify => _kv['askedNotify'] == '1';
+  String get alerted => _kv['alerted'] ?? '';
+  Set<String> get _off => {...(jsonDecode(_kv['off'] ?? '[]') as List).cast<String>()};
+  bool bankOn(Bank b) => !_off.contains('b:${b.name}');
+  bool accountOn(Account a) => !_off.contains('a:${a.id}') && (a.bank == null || bankOn(a.bank!));
+  Period get thisWeek => Period.week(now(), sunday: sunday);
+
+  /// True while the app itself opened a system screen, such as the file picker.
+  bool outside = false;
+  Future<T> away<T>(Future<T> Function() f) async {
+    outside = true;
+    try {
+      return await f();
+    } finally {
+      outside = false;
+    }
+  }
+
   int? get limit => int.tryParse(_kv['limit'] ?? '');
   Map<String, int> get caps => Map<String, int>.from(jsonDecode(_kv['caps'] ?? '{}') as Map);
   Map<String, Bank> get extraSenders => (jsonDecode(_kv['senders'] ?? '{}') as Map<String, Object?>).map((k, v) => MapEntry(k, Bank.byName(v as String)!));
@@ -100,28 +133,43 @@ class Store extends ChangeNotifier {
       if (!t.isIn && t.cat == null && period.contains(t.at)) t,
   ];
   int get attention => issues.length + toCheck.length + gaps.length + pairs.length;
-  Account account(int id) => accounts.firstWhere((a) => a.id == id);
-  Account get cash => accounts.firstWhere((a) => a.bank == null);
+  Account account(int id) => allAccounts.firstWhere((a) => a.id == id);
+  Account get cash => allAccounts.firstWhere((a) => a.bank == null);
   List<String> get catIds => [...spendCats.take(7), ...customCats.map((c) => c.id), 'other'];
 
   Future<void> load() async {
     _kv = await ledger.kv();
-    accounts = await ledger.accounts();
-    issues = await ledger.issues();
+    allAccounts = await ledger.accounts();
+    accounts = [
+      for (final a in allAccounts)
+        if (accountOn(a)) a,
+    ];
+    issues = [
+      for (final i in await ledger.issues())
+        if (bankOn(i.bank)) i,
+    ];
     debts = await ledger.debts();
     customCats = [for (final r in await ledger.db.query('cats', orderBy: 'name')) CustomCat(r['id'] as String, r['name'] as String, r['color'] as int)];
-    final all = await ledger.txs();
+    final ids = {for (final a in accounts) a.id};
+    final all = [
+      for (final t in await ledger.txs())
+        if (ids.contains(t.accountId)) t,
+    ];
     txs = [
       for (final t in all)
         if (!t.hidden) t,
     ];
     period = Period.of(now(), ethiopian: ethiopian);
     month = Sums(monthTxs);
+    week = sumsOf(thisWeek);
+    today = sumsOf(Period.day(now()));
     _balances(all);
     _pairs();
     notifyListeners();
     unawaited(_widget());
   }
+
+  Sums sumsOf(Period p) => Sums(txs.where((t) => p.contains(t.at)));
 
   void _balances(List<Tx> all) {
     balances = {};
@@ -206,7 +254,7 @@ class Store extends ChangeNotifier {
 
   Future<void> _doSync(bool all) async {
     smsAllowed = await native.canReadSms();
-    if (!smsAllowed || !useSms) return notifyListeners();
+    if (!smsAllowed || !useSms) return load(); // The day may have changed.
     syncing = true;
     syncFailed = false;
     notifyListeners();
@@ -220,7 +268,12 @@ class Store extends ChangeNotifier {
           ? now().subtract(const Duration(days: 92)).millisecondsSinceEpoch
           : min(cursor, today) - const Duration(days: 3).inMilliseconds;
       final extra = extraSenders;
-      final got = await native.readInbox([for (final b in Bank.values) ...b.senders.map(normalSender), ...extra.keys], since);
+      final got = await native.readInbox([
+        for (final b in Bank.values)
+          if (bankOn(b)) ...b.senders.map(normalSender),
+        for (final e in extra.entries)
+          if (bankOn(e.value)) e.key,
+      ], since);
       await ledger.ingest(got, extraSenders: extra);
       if (got.isNotEmpty) await ledger.put('cursor', '${min(today, got.map((m) => m.at).fold(cursor ?? 0, max))}');
     } catch (_) {
@@ -230,6 +283,34 @@ class Store extends ChangeNotifier {
       syncing = false;
       await load();
     }
+  }
+
+  Future<void> _setOff(String id, bool on) => set('off', jsonEncode((_off..remove(id)).toList() + [if (!on) id]));
+
+  /// A bank that is left out is not read, and its payments leave every sum.
+  /// Nothing is deleted, so putting it back brings everything back.
+  Future<void> setBank(Bank b, bool on) async {
+    await _setOff('b:${b.name}', on);
+    if (!on) return;
+    await _sync; // One that is running would move the cursor again.
+    await ledger.put('cursor', ''); // Read again what came while it was out.
+    await load();
+    await sync();
+  }
+
+  Future<void> setAccount(Account a, bool on) => _setOff('a:${a.id}', on);
+
+  /// Locks by default, when the phone has a fingerprint, face or PIN to check.
+  Future<void> secure() async {
+    if (_kv['lock'] == null && await native.hasDeviceLock()) await set('lock', '1');
+  }
+
+  Future<void> planDaily() => native.setDaily(daily && onboarded, dailyAt);
+
+  Future<Map<String, String>> rules() async => {for (final r in await ledger.db.query('rules', orderBy: 'party')) r['party'] as String: r['cat'] as String};
+  Future<void> removeRule(String party) async {
+    await ledger.db.delete('rules', where: 'party = ?', whereArgs: [party]);
+    notifyListeners();
   }
 
   Future<void> addSender(String name, Bank bank) async {
@@ -394,7 +475,7 @@ class Store extends ChangeNotifier {
 
   Future<void> _widget() async {
     try {
-      await native.setWidget(hideMoney || lock ? '' : '$balance', '${perDay ?? ''}');
+      await native.setWidget(hideMoney || (lock && !widgetAmounts) ? '' : '$balance', '${perDay ?? ''}');
     } catch (_) {
       // The home-screen widget is optional.
     }

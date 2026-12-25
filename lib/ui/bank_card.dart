@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../core/calendar.dart';
 import '../core/ledger.dart';
 import '../core/money.dart';
 import '../core/sms_parser.dart';
@@ -16,19 +17,23 @@ class BankCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback onEye;
 
-  static Color colorOf(Account? a) => a == null
-      ? ink
-      : switch (a.bank) {
-          Bank.cbe => const Color(0xFF5A1E6B),
-          Bank.telebirr => const Color(0xFF0B5CA8),
-          Bank.awash => const Color(0xFF1D2B6B),
-          null => const Color(0xFF14523A),
-        };
+  static Color colorOf(Account? a) => a == null ? const Color(0xFF22242E) : colorFor(a.bank);
+  static Color colorFor(Bank? b) => switch (b) {
+    Bank.cbe => const Color(0xFF5A1E6B),
+    Bank.telebirr => const Color(0xFF0B5CA8),
+    Bank.awash => const Color(0xFF1D2B6B),
+    null => const Color(0xFF14523A),
+  };
 
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c), a = account;
-    final sums = Sums(a == null ? s.monthTxs : s.monthTxs.where((t) => t.accountId == a.id));
+    final span = switch (s.cardSpan) {
+      'week' => s.thisWeek,
+      'month' => s.period,
+      _ => Period.day(s.now()),
+    };
+    final sums = Sums(s.txs.where((t) => span.contains(t.at) && (a == null || t.accountId == a.id)));
     final value = a == null ? s.balance : s.balances[a.id] ?? 0;
     final name = a == null ? s.t('allMoney') : s.accountName(a);
     const white = Colors.white;
@@ -39,13 +44,19 @@ class BankCard extends StatelessWidget {
         aspectRatio: 85.6 / 53.98,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 6))],
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color.lerp(colorOf(a), white, .16)!, colorOf(a), Color.lerp(colorOf(a), Colors.black, .28)!],
+            ),
+            border: Border.all(color: const Color(0x4DFFFFFF)),
+            boxShadow: [BoxShadow(color: colorOf(a).withValues(alpha: .34), blurRadius: 22, offset: const Offset(0, 10))],
           ),
           child: Material(
-            color: colorOf(a),
+            color: Colors.transparent,
             clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(24),
             child: InkWell(
               onTap: onTap,
               child: CustomPaint(
@@ -57,7 +68,7 @@ class BankCard extends StatelessWidget {
                     height: 320 * 53.98 / 85.6,
                     child: MediaQuery.withNoTextScaling(
                       child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 16),
+                        padding: const EdgeInsets.fromLTRB(20, 8, 12, 13),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -74,7 +85,7 @@ class BankCard extends StatelessWidget {
                                 IconButton(
                                   tooltip: s.t(s.hideMoney ? 'show' : 'hide'),
                                   onPressed: onEye,
-                                  icon: Icon(s.hideMoney ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: white, size: 21),
+                                  icon: Icon(s.hideMoney ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: white, size: 21),
                                 ),
                               ],
                             ),
@@ -102,7 +113,7 @@ class BankCard extends StatelessWidget {
                                   children: [
                                     Text(
                                       s.hideMoney ? '••••••' : fmtSigned(value),
-                                      style: figures(32, color: white, weight: FontWeight.w700),
+                                      style: figures(35, color: white, weight: FontWeight.w700),
                                     ),
                                     const SizedBox(width: 6),
                                     Text(s.t('birr'), style: const TextStyle(color: white, fontSize: 15)),
@@ -110,7 +121,16 @@ class BankCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
+                            Text(
+                              s.t(switch (s.cardSpan) {
+                                'week' => 'thisWeek',
+                                'month' => 'thisMonth',
+                                _ => 'today',
+                              }),
+                              style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(height: 2),
                             Row(children: [_side(s, sums.income, true), const SizedBox(width: 14), _side(s, sums.spent, false)]),
                           ],
                         ),
@@ -131,7 +151,7 @@ class BankCard extends StatelessWidget {
       children: [
         Text(s.t(isIn ? 'in' : 'out'), style: const TextStyle(color: Colors.white, fontSize: 13)),
         const SizedBox(width: 6),
-        Flexible(child: Money(v, isIn: isIn, size: 13, light: true)),
+        Flexible(child: Money(v, isIn: isIn, size: 15, light: true)),
       ],
     ),
   );

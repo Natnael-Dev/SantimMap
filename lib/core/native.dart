@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 
 import 'ledger.dart';
 
+typedef Sender = ({String name, int count, int last});
+
 /// Everything the app asks Android for. Tests replace it with a fake.
 class Native {
   const Native();
@@ -18,8 +20,11 @@ class Native {
     return [for (final r in rows) RawSms(r['sender'] as String, r['body'] as String, r['at'] as int)];
   }
 
-  /// Names of business senders in the inbox. No message text is read.
-  Future<List<String>> senderNames() async => await _c.invokeListMethod<String>('senderNames') ?? const [];
+  /// Business senders in the inbox, newest first. No message text is read.
+  Future<List<Sender>> senders() async {
+    final rows = await _c.invokeListMethod<Map<Object?, Object?>>('senders') ?? const [];
+    return [for (final r in rows) (name: r['name'] as String, count: r['count'] as int, last: r['last'] as int)];
+  }
 
   Future<bool> saveFile(String name, Uint8List bytes) async => await _c.invokeMethod<bool>('saveFile', {'name': name, 'bytes': bytes}) ?? false;
   Future<Uint8List?> openFile() => _c.invokeMethod<Uint8List>('openFile');
@@ -27,11 +32,18 @@ class Native {
   Future<bool> unlock(String title) async => await _c.invokeMethod<bool>('unlock', {'title': title}) ?? false;
   Future<void> setPrivate(bool on) => _c.invokeMethod('setPrivate', {'on': on});
   Future<void> openLink(String url) => _c.invokeMethod('openLink', {'url': url});
-  Future<void> notify(String title, String text) => _c.invokeMethod('notify', {'title': title, 'text': text});
+  Future<void> notify(String title, String text, {String kind = 'payments'}) => _c.invokeMethod('notify', {'title': title, 'text': text, 'kind': kind});
+
+  /// Wakes the app every day at [minutes] after midnight, Ethiopian time.
+  Future<void> setDaily(bool on, int minutes) => _c.invokeMethod('setDaily', {'on': on, 'minutes': minutes});
   Future<void> setWidget(String line1, String line2) => _c.invokeMethod('setWidget', {'a': line1, 'b': line2});
   Future<void> backgroundDone() => _c.invokeMethod('backgroundDone');
 
-  void onSms(Future<void> Function() f) => _c.setMethodCallHandler((c) async {
-    if (c.method == 'sms') await f();
-  });
+  void listen({required Future<void> Function() sms, required Future<void> Function() daily}) => _c.setMethodCallHandler(
+    (c) => switch (c.method) {
+      'sms' => sms(),
+      'daily' => daily(),
+      _ => Future.value(),
+    },
+  );
 }

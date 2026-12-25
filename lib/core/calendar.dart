@@ -30,6 +30,16 @@ class Period {
     return Period(fromEthiopian(e.year, m, 1), m == 12 ? fromEthiopian(e.year + 1, 1, 1) : fromEthiopian(e.year, m + 1, 1));
   }
 
+  /// The seven days that hold [d].
+  factory Period.week(DateTime d, {required bool sunday}) {
+    final back = sunday ? d.weekday % 7 : d.weekday - 1;
+    return Period(DateTime(d.year, d.month, d.day - back), DateTime(d.year, d.month, d.day - back + 7));
+  }
+
+  factory Period.day(DateTime d) => Period(DateTime(d.year, d.month, d.day), DateTime(d.year, d.month, d.day + 1));
+
+  Period stepWeek(int by) => Period(DateTime(start.year, start.month, start.day + 7 * by), DateTime(end.year, end.month, end.day + 7 * by));
+
   Period step(int by, {required bool ethiopian}) => Period.of(by < 0 ? start.subtract(const Duration(days: 1)) : end, ethiopian: ethiopian);
 
   bool contains(DateTime d) => !d.isBefore(start) && d.isBefore(end);

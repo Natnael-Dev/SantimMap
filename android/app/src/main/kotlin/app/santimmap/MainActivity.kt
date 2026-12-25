@@ -4,9 +4,12 @@ import android.Manifest
 import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
+import android.hardware.biometrics.BiometricManager.Authenticators
+import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.CancellationSignal
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
@@ -51,13 +54,7 @@ class MainActivity : FlutterActivity() {
                 }
                 "openFile" -> start(OPEN, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), result)
                 "hasDeviceLock" -> result.success(getSystemService(KeyguardManager::class.java).isDeviceSecure)
-                "unlock" -> {
-                    @Suppress("DEPRECATION")
-                    val i = getSystemService(KeyguardManager::class.java)
-                        .createConfirmDeviceCredentialIntent(call.argument<String>("title"), null)
-                    // No screen lock on the phone means there is nothing to check against.
-                    if (i == null) result.success(true) else start(UNLOCK, i, result)
-                }
+                "unlock" -> unlock(call.argument<String>("title")!!, result)
                 "setPrivate" -> {
                     if (call.argument<Boolean>("on") == true) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -76,6 +73,32 @@ class MainActivity : FlutterActivity() {
                 else -> Shared.handle(applicationContext, call, result)
             }
         }
+    }
+
+    /** The phone's own fingerprint, face or PIN check. */
+    private fun unlock(title: String, result: MethodChannel.Result) {
+        val guard = getSystemService(KeyguardManager::class.java)
+        // No screen lock on the phone means there is nothing to check against.
+        if (!guard.isDeviceSecure) return result.success(true)
+        if (Build.VERSION.SDK_INT >= 30) {
+            var open = true
+            val answer = { ok: Boolean ->
+                if (open) {
+                    open = false
+                    result.success(ok)
+                }
+            }
+            BiometricPrompt.Builder(this).setTitle(title)
+                .setAllowedAuthenticators(Authenticators.BIOMETRIC_WEAK or Authenticators.DEVICE_CREDENTIAL).build()
+                .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) = answer(true)
+                    override fun onAuthenticationError(code: Int, message: CharSequence?) = answer(false)
+                })
+            return
+        }
+        @Suppress("DEPRECATION")
+        val i = guard.createConfirmDeviceCredentialIntent(title, null)
+        if (i == null) result.success(true) else start(UNLOCK, i, result)
     }
 
     private fun ask(code: Int, permissions: Array<String>, result: MethodChannel.Result) {

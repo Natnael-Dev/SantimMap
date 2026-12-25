@@ -8,6 +8,8 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.provider.Telephony
 import io.flutter.FlutterInjector
 import io.flutter.embedding.engine.FlutterEngine
@@ -25,7 +27,7 @@ class SmsReceiver : BroadcastReceiver() {
 }
 
 class SyncJob : JobService() {
-    private var engine: FlutterEngine? = null
+    private var run: Headless? = null
 
     override fun onStartJob(p: JobParameters): Boolean {
         MainActivity.live?.let {
@@ -33,30 +35,41 @@ class SyncJob : JobService() {
             return false
         }
         if (!Shared.canRead(this)) return false
+        run = Headless(applicationContext, "backgroundSync") { jobFinished(p, false) }
+        return true
+    }
+
+    override fun onStopJob(p: JobParameters): Boolean {
+        run?.stop()
+        return true
+    }
+}
+
+/** Runs one Dart function without a screen, then tells the caller. */
+class Headless(c: Context, entry: String, private val done: () -> Unit) {
+    private var engine: FlutterEngine? = null
+
+    init {
         val loader = FlutterInjector.instance().flutterLoader()
-        loader.startInitialization(applicationContext)
-        loader.ensureInitializationComplete(applicationContext, null)
-        val e = FlutterEngine(applicationContext)
+        loader.startInitialization(c)
+        loader.ensureInitializationComplete(c, null)
+        val e = FlutterEngine(c)
         engine = e
         MethodChannel(e.dartExecutor.binaryMessenger, "santimmap/native").setMethodCallHandler { call, result ->
             if (call.method == "backgroundDone") {
                 result.success(null)
-                stop()
-                jobFinished(p, false)
-            } else Shared.handle(applicationContext, call, result)
+                if (engine != null) {
+                    stop()
+                    done()
+                }
+            } else Shared.handle(c, call, result)
         }
-        e.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint(loader.findAppBundlePath(), "backgroundSync"))
-        return true
+        e.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint(loader.findAppBundlePath(), entry))
     }
 
-    private fun stop() {
+    fun stop() {
         val e = engine
         engine = null
-        android.os.Handler(mainLooper).post { e?.destroy() }
-    }
-
-    override fun onStopJob(p: JobParameters): Boolean {
-        stop()
-        return true
+        Handler(Looper.getMainLooper()).post { e?.destroy() }
     }
 }

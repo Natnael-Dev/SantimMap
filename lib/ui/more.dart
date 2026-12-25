@@ -7,7 +7,6 @@ import '../core/ledger.dart';
 import '../core/money.dart';
 import '../core/store.dart';
 import 'bank_card.dart';
-import 'home.dart';
 import 'kit.dart';
 
 class AccountsPage extends StatelessWidget {
@@ -20,7 +19,7 @@ class AccountsPage extends StatelessWidget {
       children: [
         for (final a in s.accounts)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -32,8 +31,8 @@ class AccountsPage extends StatelessWidget {
                         final v = await askText(c, s.t('name'), initial: s.accountName(a));
                         if (v != null) await s.nameAccount(a, v);
                       },
-                      icon: Icon(Icons.edit_outlined, size: 18, color: Look.of(c).onGround),
-                      label: Text(s.t('name'), style: TextStyle(color: Look.of(c).onGround)),
+                      icon: const Icon(Icons.edit_rounded, size: 18),
+                      label: Text(s.t('name')),
                     ),
                     if (a.bank == null)
                       TextButton.icon(
@@ -41,8 +40,8 @@ class AccountsPage extends StatelessWidget {
                           final v = await askAmount(c, s.t('cashHave'), initial: max(0, s.balances[a.id] ?? 0), zero: true);
                           if (v != null) await s.setCashBalance(v);
                         },
-                        icon: Icon(Icons.payments_outlined, size: 18, color: Look.of(c).onGround),
-                        label: Text(s.t('cashHave'), style: TextStyle(color: Look.of(c).onGround)),
+                        icon: const Icon(Icons.payments_rounded, size: 18),
+                        label: Text(s.t('cashHave')),
                       ),
                   ],
                 ),
@@ -68,9 +67,9 @@ class _SortPageState extends State<SortPage> {
     if (x == null) {
       return SubPage(
         title: s.t('allSorted'),
-        bottom: Big(s.t('done'), () => Navigator.pop(c), onGround: true),
+        bottom: Big(s.t('done'), () => Navigator.pop(c)),
         children: [
-          Paper(title: s.t('Where'), children: [FlowBars(s.month)]),
+          Paper(title: s.t('Where'), children: [InOut(s.month)]),
         ],
       );
     }
@@ -86,14 +85,11 @@ class _SortPageState extends State<SortPage> {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                s.t('what'),
-                style: TextStyle(color: Look.of(c).onGround, fontSize: 20, fontWeight: FontWeight.w700),
-              ),
+              Text(s.t('what'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
               const SizedBox(height: 12),
               StampPicker(
                 isIn: false,
@@ -109,12 +105,10 @@ class _SortPageState extends State<SortPage> {
                   child: CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
-                    activeColor: ink,
-                    checkColor: Colors.white,
-                    side: BorderSide(color: Look.of(c).onGround, width: 2),
+                    checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
                     value: always,
                     onChanged: (v) => setState(() => always = v!),
-                    title: Text('${s.t('always')} ${x.party}', style: TextStyle(color: Look.of(c).onGround)),
+                    title: Text('${s.t('always')} ${x.party}'),
                   ),
                 ),
             ],
@@ -126,96 +120,102 @@ class _SortPageState extends State<SortPage> {
 }
 
 class WherePage extends StatefulWidget {
-  const WherePage({super.key});
+  const WherePage({super.key, this.weekly = false});
+  final bool weekly;
   @override
   State<WherePage> createState() => _WherePageState();
 }
 
 class _WherePageState extends State<WherePage> {
+  late bool weekly = widget.weekly;
   Period? p;
   @override
   Widget build(BuildContext c) {
-    final s = StoreScope.of(c), g = Look.of(c).onGround, e = s.ethiopian;
-    final cur = p ?? s.period;
-    Sums of(Period q) => Sums(s.txs.where((t) => q.contains(t.at)));
-    final sums = of(cur);
+    final s = StoreScope.of(c), l = Look.of(c), e = s.ethiopian;
+    final newest = weekly ? s.thisWeek : s.period, cur = p ?? newest;
+    Period step(Period x, int by) => weekly ? x.stepWeek(by) : x.step(by, ethiopian: e);
+    String day(DateTime d) => dayLabel(d, am: s.am, ethiopian: e);
+    String name(Period x) => weekly ? '${day(x.start)} – ${day(x.end.subtract(const Duration(hours: 12)))}' : monthLabel(x, am: s.am, ethiopian: e);
+    final sums = s.sumsOf(cur);
     final cats = sums.byCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final months = [s.period];
-    while (months.length < 6) {
-      months.add(months.last.step(-1, ethiopian: e));
+    final spans = [newest];
+    while (spans.length < 6) {
+      spans.add(step(spans.last, -1));
     }
-    final all = [for (final m in months.reversed) (m, of(m))];
+    final all = [for (final m in spans.reversed) (m, s.sumsOf(m))];
     final top = all.fold(1, (v, m) => max(v, max(m.$2.income, m.$2.spent)));
+    Widget bar(int v, Color color) => Container(
+      width: 12,
+      height: max(3, 96 * v / top),
+      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
+    );
+    final last = cur.contains(s.now());
     return SubPage(
       title: s.t('Where'),
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              tooltip: monthLabel(
-                cur.step(-1, ethiopian: e),
-                am: s.am,
-                ethiopian: e,
-              ),
-              onPressed: () => setState(() => p = cur.step(-1, ethiopian: e)),
-              icon: Icon(Icons.chevron_left, color: g),
-            ),
-            SizedBox(
-              width: 190,
-              child: Text(
-                monthLabel(cur, am: s.am, ethiopian: e),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: g, fontSize: 18, fontWeight: FontWeight.w700),
-              ),
-            ),
-            IconButton(
-              tooltip: s.t('thisMonth'),
-              onPressed: cur.contains(s.now()) ? null : () => setState(() => p = cur.step(1, ethiopian: e)),
-              icon: Icon(Icons.chevron_right, color: cur.contains(s.now()) ? g.withValues(alpha: .3) : g),
-            ),
-          ],
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Seg<bool>(
+            {true: s.t('week'), false: s.t('month')},
+            weekly,
+            (v) => setState(() {
+              weekly = v;
+              p = null;
+            }),
+          ),
         ),
-        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          child: Row(
+            children: [
+              GlassButton(Icons.chevron_left_rounded, name(step(cur, -1)), () => setState(() => p = step(cur, -1))),
+              Expanded(
+                child: Text(
+                  name(cur),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                ),
+              ),
+              GlassButton(Icons.chevron_right_rounded, last ? name(cur) : name(step(cur, 1)), last ? null : () => setState(() => p = step(cur, 1))),
+            ],
+          ),
+        ),
         Paper(
-          title: '${s.t('in')} / ${s.t('out')}',
           children: [
-            FlowBars(sums),
-            if (sums.fees > 0) Line(s.t('charges'), s.hideMoney ? '••••' : fmt(sums.fees)),
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(s.t('transferNote'), style: const TextStyle(color: soft, fontSize: 13)),
-            ),
+            InOut(sums, size: 23),
+            const Hair(),
+            Line(s.t('net'), s.hid(fmtSigned(sums.income - sums.spent)), strong: true),
+            if (sums.fees > 0) Line(s.t('charges'), s.hid(fmt(sums.fees))),
+            Text(s.t('transferNote'), style: TextStyle(color: l.soft, fontSize: 13)),
           ],
         ),
         Paper(
-          title: s.t('out'),
+          title: s.t('spent'),
           children: [
             if (cats.isEmpty) Text(s.t('nothing')),
             for (final x in cats)
               Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(s.cat(x.key == 'unsorted' ? null : x.key), style: const TextStyle(fontWeight: FontWeight.w700)),
-                        ),
-                        Text('${(x.value * 100 / sums.spent).round()}%  ', style: const TextStyle(color: soft, fontSize: 14)),
-                        Money(x.value, isIn: false),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    FractionallySizedBox(
-                      widthFactor: max(.01, x.value / cats.first.value),
-                      child: Container(
-                        height: 12,
-                        decoration: BoxDecoration(
-                          color: s.catColor(x.key == 'unsorted' ? null : x.key),
-                          border: Border.all(color: ink),
-                        ),
+                    CatDot(x.key, size: 38),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(s.cat(x.key == 'unsorted' ? null : x.key), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                              Text('${(x.value * 100 / sums.spent).round()}%  ', style: TextStyle(color: l.soft, fontSize: 14)),
+                              Tail(child: Money(x.value, isIn: false, size: 15)),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Bar(x.value / cats.first.value, s.catColor(x.key)),
+                        ],
                       ),
                     ),
                   ],
@@ -224,7 +224,7 @@ class _WherePageState extends State<WherePage> {
           ],
         ),
         Paper(
-          title: s.t('months'),
+          title: s.t(weekly ? 'weeks' : 'months'),
           children: [
             SizedBox(
               height: 130,
@@ -234,10 +234,11 @@ class _WherePageState extends State<WherePage> {
                   for (final (m, v) in all)
                     Expanded(
                       child: Semantics(
-                        label: '${monthLabel(m, am: s.am, ethiopian: e)}: ${s.t('in')} ${s.hideMoney ? '' : whole(v.income)}, ${s.t('out')} ${s.hideMoney ? '' : whole(v.spent)}',
+                        label: '${name(m)}: ${s.t('in')} ${s.hideMoney ? '' : whole(v.income)}, ${s.t('out')} ${s.hideMoney ? '' : whole(v.spent)}',
                         button: true,
                         excludeSemantics: true,
                         child: InkWell(
+                          borderRadius: BorderRadius.circular(12),
                           onTap: () => setState(() => p = m),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.end,
@@ -245,18 +246,17 @@ class _WherePageState extends State<WherePage> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Container(width: 12, height: max(1, 96 * v.income / top), color: moneyIn),
-                                  const SizedBox(width: 3),
-                                  Container(width: 12, height: max(1, 96 * v.spent / top), color: moneyOut),
-                                ],
+                                children: [bar(v.income, l.moneyIn), const SizedBox(width: 3), bar(v.spent, l.moneyOut)],
                               ),
                               const SizedBox(height: 6),
-                              Text(
-                                monthLabel(m, am: s.am, ethiopian: e).characters.take(3).toString(),
-                                maxLines: 1,
-                                textScaler: TextScaler.noScaling,
-                                style: TextStyle(fontSize: 13, fontWeight: m.start == cur.start ? FontWeight.w700 : FontWeight.w400),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  weekly ? day(m.start) : monthLabel(m, am: s.am, ethiopian: e).characters.take(3).toString(),
+                                  maxLines: 1,
+                                  textScaler: TextScaler.noScaling,
+                                  style: TextStyle(fontSize: 13, fontWeight: m.start == cur.start ? FontWeight.w700 : FontWeight.w400),
+                                ),
                               ),
                             ],
                           ),
@@ -270,7 +270,7 @@ class _WherePageState extends State<WherePage> {
             Row(
               children: [
                 for (final i in [true, false]) ...[
-                  Container(width: 12, height: 12, color: i ? moneyIn : moneyOut),
+                  CircleAvatar(radius: 5, backgroundColor: i ? l.moneyIn : l.moneyOut),
                   const SizedBox(width: 6),
                   Text(s.t(i ? 'in' : 'out')),
                   const SizedBox(width: 18),
@@ -302,7 +302,7 @@ class CheckPage extends StatelessWidget {
     Widget quote(String t) => Container(
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(12),
-      color: const Color(0x0D17181C),
+      decoration: BoxDecoration(color: Look.of(c).line, borderRadius: BorderRadius.circular(16)),
       child: Text(s.hideMoney ? '••••' : t, style: const TextStyle(fontSize: 14, height: 1.45)),
     );
     String acc(Tx t) => s.accountName(s.account(t.accountId));
@@ -310,7 +310,7 @@ class CheckPage extends StatelessWidget {
     return SubPage(
       title: s.t(s.attention == 0 ? 'allChecked' : 'Check'),
       children: [
-        if (s.attention == 0) const Icon(Icons.task_alt, size: 64),
+        if (s.attention == 0) const Icon(Icons.task_alt_rounded, size: 64),
         for (final i in s.issues)
           Paper(
             key: ValueKey('i${i.id}'),
@@ -332,10 +332,7 @@ class CheckPage extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => s.settle(i),
-                child: Text(
-                  s.t('notPay'),
-                  style: const TextStyle(color: ink, fontWeight: FontWeight.w600),
-                ),
+                child: Text(s.t('notPay'), style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),
@@ -410,7 +407,7 @@ class PeoplePage extends StatelessWidget {
     final list = s.people.entries.toList()..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
     return SubPage(
       title: s.t('People'),
-      bottom: Big(s.t('addDebt'), () => showDialog<void>(context: c, builder: (_) => const _DebtBox()), onGround: true),
+      bottom: Big(s.t('addDebt'), () => showDialog<void>(context: c, builder: (_) => const _DebtBox())),
       children: [
         if (list.isEmpty) Paper(children: [Text(s.t('peopleHelp'))]),
         for (final p in list)
@@ -439,13 +436,13 @@ class PeoplePage extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text('${s.day(d.at)}${d.note == null ? '' : ', ${d.note}'}', style: const TextStyle(color: soft, fontSize: 14)),
+                      child: Text('${s.day(d.at)}${d.note == null ? '' : ', ${d.note}'}', style: TextStyle(color: Look.of(c).soft, fontSize: 14)),
                     ),
                     Text(s.hideMoney ? '••••' : fmtSigned(d.amount), style: figures(13)),
                     IconButton(
                       tooltip: s.t('del'),
                       onPressed: () async => await confirmBox(c, s.t('del'), '${p.key}, ${fmt(d.amount)} ${s.t('birr')}', s.t('del')) ? s.removeDebt(d) : null,
-                      icon: const Icon(Icons.close, size: 18),
+                      icon: const Icon(Icons.close_rounded, size: 18),
                     ),
                   ],
                 ),
@@ -482,7 +479,6 @@ class _DebtBoxState extends State<_DebtBox> {
       onChanged: (_) => setState(() {}),
       maxLength: 80,
       keyboardType: number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-      style: const TextStyle(color: ink),
       decoration: InputDecoration(labelText: l, counterText: ''),
     );
     return AlertDialog(
@@ -494,17 +490,17 @@ class _DebtBoxState extends State<_DebtBox> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Seg<bool>({true: s.t('owesMe'), false: s.t('iOwe')}, mine, (x) => setState(() => mine = x)),
+            const SizedBox(height: 10),
             field(who, s.t('person')),
+            const SizedBox(height: 10),
             field(much, '${s.t('amount')} (${s.t('birr')})', number: true),
+            const SizedBox(height: 10),
             field(note, s.t('note')),
           ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(c),
-          child: Text(s.t('cancel'), style: const TextStyle(color: ink)),
-        ),
+        TextButton(onPressed: () => Navigator.pop(c), child: Text(s.t('cancel'))),
         TextButton(
           onPressed: ok
               ? () {
@@ -512,10 +508,7 @@ class _DebtBoxState extends State<_DebtBox> {
                   Navigator.pop(c);
                 }
               : null,
-          child: Text(
-            s.t('save'),
-            style: TextStyle(color: ok ? ink : soft, fontWeight: FontWeight.w700),
-          ),
+          child: Text(s.t('save'), style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
       ],
     );

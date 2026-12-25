@@ -38,164 +38,150 @@ class _AddPageState extends State<AddPage> {
 
   @override
   Widget build(BuildContext c) {
-    final s = StoreScope.of(c), look = Look.of(c);
+    final s = StoreScope.of(c), l = Look.of(c);
     final acc = s.accounts.where((a) => a.id == accountId).firstOrNull ?? s.cash;
-    final color = isIn ? moneyIn : moneyOut;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.only(top: 10),
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                child: Seg<bool>(
-                  {false: '↑ ${s.t('spentNew')}', true: '↓ ${s.t('gotNew')}'},
-                  isIn,
-                  (x) => setState(() {
-                    isIn = x;
-                    cat = null;
-                  }),
-                ),
-              ),
-              Paper(
-                title: s.t(isIn ? 'gotNew' : 'spentNew'),
+    final color = isIn ? l.moneyIn : l.moneyOut;
+    final form = [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        child: Seg<bool>(
+          {false: s.t('spentNew'), true: s.t('gotNew')},
+          isIn,
+          (x) => setState(() {
+            isIn = x;
+            cat = null;
+          }),
+        ),
+      ),
+      Paper(
+        children: [
+          Semantics(
+            liveRegion: true,
+            label: '$shown ${s.t('birr')}',
+            excludeSemantics: true,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
                 children: [
-                  Semantics(
-                    liveRegion: true,
-                    label: '$shown ${s.t('birr')}',
-                    excludeSemantics: true,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        children: [
-                          Icon(isIn ? Icons.south_west : Icons.north_east, color: color, size: 34),
-                          const SizedBox(width: 8),
-                          Text(
-                            shown,
-                            style: figures(46, weight: FontWeight.w800, color: color),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(s.t('birr'), style: const TextStyle(fontSize: 18)),
-                        ],
-                      ),
-                    ),
+                  Icon(isIn ? Icons.south_west_rounded : Icons.north_east_rounded, color: color, size: 34),
+                  const SizedBox(width: 8),
+                  Text(
+                    shown,
+                    style: figures(50, weight: FontWeight.w700, color: color),
                   ),
-                  const Dashes(),
-                  Wrap(
-                    spacing: 4,
-                    children: [
-                      PopupMenuButton<int>(
-                        tooltip: s.t('account'),
-                        color: look.paper,
-                        onSelected: (x) => setState(() => accountId = x),
-                        itemBuilder: (_) => [
-                          for (final a in s.accounts)
-                            PopupMenuItem(
-                              value: a.id,
-                              child: Text('${s.accountName(a)}${a.bank != null && a.digits.isNotEmpty ? ' ${a.digits}' : ''}', style: const TextStyle(color: ink)),
-                            ),
-                        ],
-                        child: _tag(Icons.account_balance_wallet_outlined, s.accountName(acc)),
-                      ),
-                      InkWell(
-                        onTap: () async {
-                          final n = s.now();
-                          final d = await showDatePicker(context: c, initialDate: at ?? n, firstDate: DateTime(n.year - 3), lastDate: n);
-                          if (d != null) setState(() => at = DateUtils.isSameDay(d, n) ? null : DateTime(d.year, d.month, d.day, 12));
-                        },
-                        child: _tag(Icons.event_outlined, at == null ? s.t('today') : s.day(at!)),
-                      ),
-                      InkWell(
-                        onTap: () async {
-                          final p = await askText(c, s.t('name'), initial: party ?? '');
-                          if (p != null) setState(() => party = p.trim().isEmpty ? null : p.trim());
-                        },
-                        child: _tag(Icons.person_outline, party ?? s.t('optional')),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(width: 8),
+                  Text(s.t('birr'), style: const TextStyle(fontSize: 18)),
                 ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                child: StampPicker(isIn: isIn, value: cat, onPick: (x) => setState(() => cat = cat == x ? null : x)),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Pill(
+                '${s.accountName(acc)}${acc.bank != null && acc.digits.isNotEmpty ? ' ${acc.digits}' : ''}',
+                icon: Icons.account_balance_wallet_rounded,
+                onTap: () async {
+                  final v = await choose(c, s.t('account'), {
+                    for (final a in s.accounts) a.id: '${s.accountName(a)}${a.bank != null && a.digits.isNotEmpty ? ' ${a.digits}' : ''}',
+                  }, value: acc.id);
+                  if (v != null) setState(() => accountId = v);
+                },
+              ),
+              Pill(
+                at == null ? s.t('today') : s.day(at!),
+                icon: Icons.event_rounded,
+                onTap: () async {
+                  final n = s.now();
+                  final d = await showDatePicker(context: c, initialDate: at ?? n, firstDate: DateTime(n.year - 3), lastDate: n);
+                  if (d != null) setState(() => at = DateUtils.isSameDay(d, n) ? null : DateTime(d.year, d.month, d.day, 12));
+                },
+              ),
+              Pill(
+                party ?? s.t('optional'),
+                icon: Icons.person_rounded,
+                onTap: () async {
+                  final p = await askText(c, s.t('name'), initial: party ?? '');
+                  if (p != null) setState(() => party = p.trim().isEmpty ? null : p.trim());
+                },
               ),
             ],
           ),
-        ),
-        MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
-          child: Column(
-            children: [
-              for (final row in const [
-                ['1', '2', '3'],
-                ['4', '5', '6'],
-                ['7', '8', '9'],
-                ['.', '0', '⌫'],
-              ])
-                Row(
-                  children: [
-                    for (final k in row)
-                      Expanded(
-                        child: InkWell(
-                          onTap: () => key(k),
-                          child: SizedBox(
-                            height: 50,
-                            child: Center(
-                              child: k == '⌫'
-                                  ? Icon(Icons.backspace_outlined, color: look.onGround, semanticLabel: s.t('del'))
-                                  : Text(
-                                      k,
-                                      style: TextStyle(color: look.onGround, fontSize: 25, fontWeight: FontWeight.w700),
-                                    ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        child: StampPicker(isIn: isIn, value: cat, onPick: (x) => setState(() => cat = cat == x ? null : x)),
+      ),
+    ];
+    final pad = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 13),
+        child: Column(
+          children: [
+            for (final row in const [
+              ['1', '2', '3'],
+              ['4', '5', '6'],
+              ['7', '8', '9'],
+              ['.', '0', '⌫'],
+            ])
+              Row(
+                children: [
+                  for (final k in row)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: Material(
+                          color: l.pane,
+                          borderRadius: BorderRadius.circular(16),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => key(k),
+                            child: SizedBox(
+                              height: 48,
+                              child: Center(
+                                child: k == '⌫'
+                                    ? Icon(Icons.backspace_rounded, size: 21, semanticLabel: s.t('del'))
+                                    : Text(k, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w600)),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                  ],
-                ),
-            ],
-          ),
+                    ),
+                ],
+              ),
+          ],
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-          child: Big(
-            s.t('save'),
-            santim == 0
-                ? null
-                : () async {
-                    await s.add(accountId: acc.id, isIn: isIn, amount: santim, cat: cat, party: party, at: at);
-                    widget.onDone();
-                  },
-            onGround: true,
-          ),
-        ),
-      ],
+      ),
+    );
+    final save = Padding(
+      padding: EdgeInsets.fromLTRB(16, 6, 16, barRoom(c)),
+      child: Big(
+        s.t('save'),
+        santim == 0
+            ? null
+            : () async {
+                await s.add(accountId: acc.id, isIn: isIn, amount: santim, cat: cat, party: party, at: at);
+                widget.onDone();
+              },
+      ),
+    );
+    return LayoutBuilder(
+      builder: (_, b) => b.maxHeight < 640
+          ? ListView(children: [...form.take(2), pad, const SizedBox(height: 10), form.last, save])
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: ListView(children: form)),
+                pad,
+                save,
+              ],
+            ),
     );
   }
-
-  Widget _tag(IconData i, String t) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 48),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(i, size: 19, color: ink),
-          const SizedBox(width: 6),
-          Flexible(
-            child: Text(
-              t,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: ink, fontSize: 15, fontWeight: FontWeight.w600, decoration: TextDecoration.underline),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
