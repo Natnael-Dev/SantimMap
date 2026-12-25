@@ -30,8 +30,7 @@ class Period {
     return Period(fromEthiopian(e.year, m, 1), m == 12 ? fromEthiopian(e.year + 1, 1, 1) : fromEthiopian(e.year, m + 1, 1));
   }
 
-  Period step(int by, {required bool ethiopian}) =>
-      Period.of(by < 0 ? start.subtract(const Duration(days: 1)) : end, ethiopian: ethiopian);
+  Period step(int by, {required bool ethiopian}) => Period.of(by < 0 ? start.subtract(const Duration(days: 1)) : end, ethiopian: ethiopian);
 
   bool contains(DateTime d) => !d.isBefore(start) && d.isBefore(end);
 

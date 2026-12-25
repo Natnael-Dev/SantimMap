@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path/path.dart';
+import 'package:path/path.dart' show join;
 import 'package:sqflite/sqflite.dart';
 
 import 'core/ledger.dart';
@@ -45,10 +45,16 @@ Future<void> backgroundSync() async {
     final s = await _open();
     final before = {for (final t in s.txs) t.id};
     await s.sync();
-    final fresh = [for (final t in s.txs) if (t.sms && !before.contains(t.id)) t];
+    final fresh = [
+      for (final t in s.txs)
+        if (t.sms && !before.contains(t.id)) t,
+    ];
     if (s.notifications && fresh.isNotEmpty) {
       final t = fresh.first;
-      await native.notify('${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}', fresh.length > 1 ? '+${fresh.length - 1}' : s.title(t));
+      await native.notify(
+        '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
+        fresh.length > 1 ? '+${fresh.length - 1}' : s.title(t),
+      );
     }
   } finally {
     await native.backgroundDone();
@@ -60,15 +66,24 @@ class SantimMapApp extends StatelessWidget {
   final Store store;
   @override
   Widget build(BuildContext c) => ListenableBuilder(
-      listenable: store,
-      builder: (_, _) => MaterialApp(
-          title: 'SantimMap',
-          debugShowCheckedModeBanner: false,
-          theme: theme(Look.light, Brightness.light),
-          darkTheme: theme(Look.dark, Brightness.dark),
-          themeMode: switch (store.theme) { 'light' => ThemeMode.light, 'dark' => ThemeMode.dark, _ => ThemeMode.system },
-          builder: (c, child) => StoreScope(store: store, child: LockGate(child: child!)),
-          home: store.onboarded ? const Shell() : const Onboarding()));
+    listenable: store,
+    builder: (_, _) => MaterialApp(
+      title: 'SantimMap',
+      debugShowCheckedModeBanner: false,
+      theme: theme(Look.light, Brightness.light),
+      darkTheme: theme(Look.dark, Brightness.dark),
+      themeMode: switch (store.theme) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      },
+      builder: (c, child) => StoreScope(
+        store: store,
+        child: LockGate(child: child!),
+      ),
+      home: store.onboarded ? const Shell() : const Onboarding(),
+    ),
+  );
 }
 
 /// Covers the app until the phone's own PIN or fingerprint check passes. It
@@ -130,17 +145,36 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
       private = st.lock;
       unawaited(st.native.setPrivate(st.lock));
     }
-    return Stack(children: [
-      Offstage(offstage: shut, child: TickerMode(enabled: !shut, child: ExcludeFocus(excluding: shut, child: widget.child))),
-      if (shut)
-        Material(
+    return Stack(
+      children: [
+        Offstage(
+          offstage: shut,
+          child: TickerMode(
+            enabled: !shut,
+            child: ExcludeFocus(excluding: shut, child: widget.child),
+          ),
+        ),
+        if (shut)
+          Material(
             color: Look.of(c).ground,
             child: SafeArea(
-                child: Center(
-                    child: Padding(
-                        padding: const EdgeInsets.all(32),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [Icon(Icons.lock_outline, size: 48, color: g), const SizedBox(height: 24), Big(st.t('unlock'), () => asking ? null : ask(), onGround: true)]))))),
-    ]);
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.lock_outline, size: 48, color: g),
+                      const SizedBox(height: 24),
+                      Big(st.t('unlock'), () => asking ? null : ask(), onGround: true),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -154,67 +188,111 @@ class _ShellState extends State<Shell> {
   int at = 0;
   String? cat;
   void to(int i, {String? c}) => setState(() {
-        at = i;
-        cat = c;
-      });
+    at = i;
+    cat = c;
+  });
 
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c), look = Look.of(c);
     const tabs = [('Home', Icons.receipt_long_outlined), ('Activity', Icons.list_alt), ('Budget', Icons.grid_view), ('Add', Icons.add)];
     return PopScope(
-        canPop: at == 0,
-        onPopInvokedWithResult: (done, _) => done ? null : to(0),
-        child: AnnotatedRegion<SystemUiOverlayStyle>(
-            value: (Theme.of(c).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: ink, systemNavigationBarIconBrightness: Brightness.light),
-            child: Scaffold(
-                body: SafeArea(
-                    bottom: false,
-                    child: Stack(children: [
-                      switch (at) {
-                        0 => HomePage(onBudget: () => to(2)),
-                        1 => ActivityPage(cat: cat, onClearCat: () => to(1)),
-                        2 => BudgetPage(onCat: (id) => to(1, c: id)),
-                        _ => AddPage(onDone: () => to(0)),
-                      },
-                      if (s.undo != null)
-                        Positioned(
-                            left: 14,
-                            right: 14,
-                            bottom: 12,
-                            child: Material(
-                                color: ink,
-                                elevation: 6,
-                                child: Padding(
-                                    padding: const EdgeInsets.only(left: 16, right: 4),
-                                    child: Row(children: [
-                                      Expanded(child: Semantics(liveRegion: true, child: Text(s.t('saved'), style: const TextStyle(color: Colors.white, fontSize: 16)))),
-                                      TextButton(onPressed: s.undo, child: Text(s.t('undo'), style: const TextStyle(color: Color(0xFFFFCF24), fontSize: 16, fontWeight: FontWeight.w700))),
-                                    ])))),
-                    ])),
-                bottomNavigationBar: Material(
-                    color: ink,
-                    child: SafeArea(
-                        top: false,
-                        child: Row(children: [
-                          for (final (i, (name, icon)) in tabs.indexed)
+      canPop: at == 0,
+      onPopInvokedWithResult: (done, _) => done ? null : to(0),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (Theme.of(c).brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+          statusBarColor: Colors.transparent,
+          systemNavigationBarColor: ink,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: Stack(
+              children: [
+                switch (at) {
+                  0 => HomePage(onBudget: () => to(2)),
+                  1 => ActivityPage(cat: cat, onClearCat: () => to(1)),
+                  2 => BudgetPage(onCat: (id) => to(1, c: id)),
+                  _ => AddPage(onDone: () => to(0)),
+                },
+                if (s.undo != null && at != 3)
+                  Positioned(
+                    left: 14,
+                    right: 14,
+                    bottom: 12,
+                    child: Material(
+                      color: ink,
+                      elevation: 6,
+                      child: Padding(
+                        padding: const EdgeInsets.only(left: 16, right: 4),
+                        child: Row(
+                          children: [
                             Expanded(
-                                child: Semantics(
-                                    button: true,
-                                    selected: at == i,
-                                    child: Material(
-                                        color: at == i ? look.ground : ink,
-                                        child: InkWell(
-                                            onTap: () => to(i),
-                                            child: MediaQuery.withClampedTextScaling(
-                                                maxScaleFactor: 1.25,
-                                                child: ConstrainedBox(
-                                                    constraints: const BoxConstraints(minHeight: 62),
-                                                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                                                      Icon(icon, size: 22, color: at == i ? look.onGround : Colors.white),
-                                                      const SizedBox(height: 2),
-                                                      Text(s.t(name), maxLines: 1, style: TextStyle(color: at == i ? look.onGround : Colors.white, fontSize: 13, fontWeight: at == i ? FontWeight.w700 : FontWeight.w500)),
-                                                    ]))))))),
-                        ]))))));
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(s.t('saved'), style: const TextStyle(color: Colors.white, fontSize: 16)),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: s.undo,
+                              child: Text(
+                                s.t('undo'),
+                                style: const TextStyle(color: Color(0xFFFFCF24), fontSize: 16, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          bottomNavigationBar: Material(
+            color: ink,
+            child: SafeArea(
+              top: false,
+              child: Row(
+                children: [
+                  for (final (i, (name, icon)) in tabs.indexed)
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: at == i,
+                        child: Material(
+                          color: at == i ? look.ground : ink,
+                          child: InkWell(
+                            onTap: () => to(i),
+                            child: MediaQuery.withClampedTextScaling(
+                              maxScaleFactor: 1.25,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(minHeight: 62),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(icon, size: 22, color: at == i ? look.onGround : Colors.white),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      s.t(name),
+                                      maxLines: 1,
+                                      style: TextStyle(color: at == i ? look.onGround : Colors.white, fontSize: 13, fontWeight: at == i ? FontWeight.w700 : FontWeight.w500),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

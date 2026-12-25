@@ -74,8 +74,7 @@ class Store extends ChangeNotifier {
   bool get notifications => _kv['notify'] == '1';
   int? get limit => int.tryParse(_kv['limit'] ?? '');
   Map<String, int> get caps => Map<String, int>.from(jsonDecode(_kv['caps'] ?? '{}') as Map);
-  Map<String, Bank> get extraSenders =>
-      (jsonDecode(_kv['senders'] ?? '{}') as Map<String, Object?>).map((k, v) => MapEntry(k, Bank.byName(v as String)!));
+  Map<String, Bank> get extraSenders => (jsonDecode(_kv['senders'] ?? '{}') as Map<String, Object?>).map((k, v) => MapEntry(k, Bank.byName(v as String)!));
   Set<String> get _dismissed => {...(jsonDecode(_kv['dismissed'] ?? '[]') as List).cast<String>()};
 
   int get balance => balances.values.fold(0, (a, b) => a + b);
@@ -84,8 +83,14 @@ class Store extends ChangeNotifier {
 
   /// Never more than the money actually held.
   int? get perDay => left == null ? null : max(0, min(left!, balance)) ~/ daysLeft ~/ 100 * 100;
-  List<Tx> get monthTxs => [for (final t in txs) if (period.contains(t.at)) t];
-  List<Tx> get unsorted => [for (final t in txs) if (!t.isIn && t.cat == null && period.contains(t.at)) t];
+  List<Tx> get monthTxs => [
+    for (final t in txs)
+      if (period.contains(t.at)) t,
+  ];
+  List<Tx> get unsorted => [
+    for (final t in txs)
+      if (!t.isIn && t.cat == null && period.contains(t.at)) t,
+  ];
   int get attention => issues.length + toCheck.length + gaps.length + pairs.length;
   Account account(int id) => accounts.firstWhere((a) => a.id == id);
   Account get cash => accounts.firstWhere((a) => a.bank == null);
@@ -98,7 +103,10 @@ class Store extends ChangeNotifier {
     debts = await ledger.debts();
     customCats = [for (final r in await ledger.db.query('cats', orderBy: 'name')) CustomCat(r['id'] as String, r['name'] as String, r['color'] as int)];
     final all = await ledger.txs();
-    txs = [for (final t in all) if (!t.hidden) t];
+    txs = [
+      for (final t in all)
+        if (!t.hidden) t,
+    ];
     period = Period.of(now(), ethiopian: ethiopian);
     month = Sums(monthTxs);
     _balances(all);
@@ -113,7 +121,10 @@ class Store extends ChangeNotifier {
     toCheck = [];
     final skip = _dismissed;
     for (final a in accounts) {
-      final list = [for (final t in all) if (t.accountId == a.id) t]..sort((x, y) => x.seq != y.seq ? x.seq.compareTo(y.seq) : x.id.compareTo(y.id));
+      final list = [
+        for (final t in all)
+          if (t.accountId == a.id) t,
+      ]..sort((x, y) => x.seq != y.seq ? x.seq.compareTo(y.seq) : x.id.compareTo(y.id));
       int? known;
       var sum = a.opening;
       for (final t in list) {
@@ -142,10 +153,15 @@ class Store extends ChangeNotifier {
   void _pairs() {
     pairs = [];
     final skip = _dismissed, used = <int>{};
-    final ins = [for (final t in txs) if (t.isIn && t.cat == null && t.sms) t];
+    final ins = [
+      for (final t in txs)
+        if (t.isIn && t.cat == null && t.sms) t,
+    ];
     for (final o in txs) {
       if (o.isIn || o.cat != null || !o.sms) continue;
-      final m = ins.where((i) => i.amount == o.amount && i.accountId != o.accountId && !used.contains(i.id) && (i.seq - o.seq).abs() <= 1800000 && !skip.contains('pair${o.id}-${i.id}')).firstOrNull;
+      final m = ins
+          .where((i) => i.amount == o.amount && i.accountId != o.accountId && !used.contains(i.id) && (i.seq - o.seq).abs() <= 1800000 && !skip.contains('pair${o.id}-${i.id}'))
+          .firstOrNull;
       if (m == null) continue;
       used.add(m.id);
       pairs.add((from: o, to: m));
@@ -172,7 +188,11 @@ class Store extends ChangeNotifier {
     notifyListeners();
     try {
       final cursor = int.tryParse(_kv['cursor'] ?? '');
-      final since = all ? 0 : cursor == null ? now().subtract(const Duration(days: 92)).millisecondsSinceEpoch : cursor - const Duration(days: 3).inMilliseconds;
+      final since = all
+          ? 0
+          : cursor == null
+          ? now().subtract(const Duration(days: 92)).millisecondsSinceEpoch
+          : cursor - const Duration(days: 3).inMilliseconds;
       final extra = extraSenders;
       final got = await native.readInbox([for (final b in Bank.values) ...b.senders.map(normalSender), ...extra.keys], since);
       await ledger.ingest(got, extraSenders: extra);
@@ -206,9 +226,9 @@ class Store extends ChangeNotifier {
   Future<void> sort(Tx t, String? cat) => _change(() => ledger.edit(t.id, {'cat': cat}), () => ledger.edit(t.id, {'cat': t.cat}));
 
   Future<void> remove(Tx t) => _change(() => ledger.remove(t), () async {
-        if (t.sms) return ledger.edit(t.id, {'hidden': 0});
-        await ledger.addManual(accountId: t.accountId, isIn: t.isIn, amount: t.amount, cat: t.cat, party: t.party, note: t.note, at: t.at);
-      });
+    if (t.sms) return ledger.edit(t.id, {'hidden': 0});
+    await ledger.addManual(accountId: t.accountId, isIn: t.isIn, amount: t.amount, cat: t.cat, party: t.party, note: t.note, at: t.at);
+  });
 
   Future<void> always(Tx t, String cat) async {
     await ledger.edit(t.id, {'cat': cat});
@@ -218,8 +238,10 @@ class Store extends ChangeNotifier {
 
   Future<void> add({required int accountId, required bool isIn, required int amount, String? cat, String? party, DateTime? at}) async {
     late int id;
-    await _change(() async => id = await ledger.addManual(accountId: accountId, isIn: isIn, amount: amount, cat: cat, party: party, at: at ?? now()),
-        () => ledger.db.delete('txs', where: 'id = ?', whereArgs: [id]));
+    await _change(
+      () async => id = await ledger.addManual(accountId: accountId, isIn: isIn, amount: amount, cat: cat, party: party, at: at ?? now()),
+      () => ledger.db.delete('txs', where: 'id = ?', whereArgs: [id]),
+    );
   }
 
   Future<void> rename(Tx t, String? party) async {
@@ -316,7 +338,18 @@ class Store extends ChangeNotifier {
     return [
       'date,direction,amount,charges,total,account,name,category,reference,note',
       for (final t in txs)
-        [t.at.toIso8601String().substring(0, 19), t.isIn ? 'in' : 'out', n(t.amount), n(t.fee), n(t.total), q(account(t.accountId).bank?.label ?? 'Cash'), q(t.party), q(customCats.where((c) => c.id == t.cat).firstOrNull?.name ?? t.cat), q(t.ref), q(t.note)].join(','),
+        [
+          t.at.toIso8601String().substring(0, 19),
+          t.isIn ? 'in' : 'out',
+          n(t.amount),
+          n(t.fee),
+          n(t.total),
+          q(account(t.accountId).bank?.label ?? 'Cash'),
+          q(t.party),
+          q(customCats.where((c) => c.id == t.cat).firstOrNull?.name ?? t.cat),
+          q(t.ref),
+          q(t.note),
+        ].join(','),
     ].join('\r\n');
   }
 

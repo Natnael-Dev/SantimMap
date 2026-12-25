@@ -28,10 +28,25 @@ flutter:
   fonts:
     - family: Instrument
       fonts:
-        - asset: assets/fonts/InstrumentSans.ttf
+        - asset: assets/fonts/Instrument-400.ttf
+          weight: 400
+        - asset: assets/fonts/Instrument-500.ttf
+          weight: 500
+        - asset: assets/fonts/Instrument-600.ttf
+          weight: 600
+        - asset: assets/fonts/Instrument-700.ttf
+          weight: 700
     - family: Martian
       fonts:
-        - asset: assets/fonts/MartianMono.ttf
+        - asset: assets/fonts/Martian-500.ttf
+          weight: 500
+        - asset: assets/fonts/Martian-700.ttf
+          weight: 700
+        - asset: assets/fonts/Martian-800.ttf
+          weight: 800
     - family: Ethiopic
       fonts:
-        - asset: assets/fonts/NotoSansEthiopic.ttf
+        - asset: assets/fonts/Ethiopic-400.ttf
+          weight: 400
+        - asset: assets/fonts/Ethiopic-700.ttf
+          weight: 700

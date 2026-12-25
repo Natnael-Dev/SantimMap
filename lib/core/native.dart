@@ -32,6 +32,6 @@ class Native {
   Future<void> backgroundDone() => _c.invokeMethod('backgroundDone');
 
   void onSms(Future<void> Function() f) => _c.setMethodCallHandler((c) async {
-        if (c.method == 'sms') await f();
-      });
+    if (c.method == 'sms') await f();
+  });
 }

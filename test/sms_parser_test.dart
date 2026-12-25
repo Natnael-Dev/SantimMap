@@ -47,9 +47,15 @@ void main() {
 
   group('direction', () {
     test('money in', () {
-      final a = pay(Bank.cbe, 'Dear xyz your Account 1*****0001 has been Credited with ETB 5,000.00 from Example Person, on 24/12/2026 at 10:00:00 with Ref No FTEXA0000001 Your Current Balance is ETB 5,640.15.');
+      final a = pay(
+        Bank.cbe,
+        'Dear xyz your Account 1*****0001 has been Credited with ETB 5,000.00 from Example Person, on 24/12/2026 at 10:00:00 with Ref No FTEXA0000001 Your Current Balance is ETB 5,640.15.',
+      );
       expect((a.isIn, a.amount, a.balance, a.account, a.party, a.ref), (true, 500000, 564015, '0001', 'Example Person', 'FTEXA0000001'));
-      final b = pay(Bank.telebirr, 'Dear xyz You have received ETB 250.00 from Example Person(2519****0001) on 24/12/2026 10:00:00. Your transaction number is EXA0000002. Your current balance is ETB 285.50.');
+      final b = pay(
+        Bank.telebirr,
+        'Dear xyz You have received ETB 250.00 from Example Person(2519****0001) on 24/12/2026 10:00:00. Your transaction number is EXA0000002. Your current balance is ETB 285.50.',
+      );
       expect((b.isIn, b.amount, b.balance, b.party, b.known), (true, 25000, 28550, 'Example Person', false));
     });
     test('a debit is never income', () {
@@ -79,7 +85,10 @@ void main() {
       expect((p.amount, p.total, p.warning), (15000, 15100, 'total'));
     });
     test('charges in other words', () {
-      final p = pay(Bank.telebirr, 'You have transferred ETB 1,000.00 to Example Person (2519****0001) on 24/12/2026 10:00:00. Your transaction number is EXA0000003. The service fee is ETB 0.87 and 15% VAT on the service fee is ETB 0.13. Your current balance is ETB 900.00.');
+      final p = pay(
+        Bank.telebirr,
+        'You have transferred ETB 1,000.00 to Example Person (2519****0001) on 24/12/2026 10:00:00. Your transaction number is EXA0000003. The service fee is ETB 0.87 and 15% VAT on the service fee is ETB 0.13. Your current balance is ETB 900.00.',
+      );
       expect((p.amount, p.charge, p.vat, p.total, p.party), (100000, 87, 13, 100100, 'Example Person'));
     });
     test('percentages are not amounts', () => expect(pay(Bank.cbe, cbeTransfer.replaceAll('15%', '20%')).vat, 8));

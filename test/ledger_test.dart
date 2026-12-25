@@ -111,7 +111,12 @@ void main() {
     await o.restore(saved);
     expect((await o.export()).toString(), saved.toString());
     final bad = Map<String, Object?>.from(saved);
-    bad['tables'] = {...saved['tables'] as Map<String, Object?>, 'txs': [{'id': 1, 'account_id': 99, 'at': 1, 'seq': 1, 'is_in': 1, 'amount': 5}]};
+    bad['tables'] = {
+      ...saved['tables'] as Map<String, Object?>,
+      'txs': [
+        {'id': 1, 'account_id': 99, 'at': 1, 'seq': 1, 'is_in': 1, 'amount': 5},
+      ],
+    };
     await expectLater(o.restore(bad), throwsA(anything));
     expect((await o.txs()).length, 3);
     await o.db.close();

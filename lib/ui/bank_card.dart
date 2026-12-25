@@ -18,7 +18,12 @@ class BankCard extends StatelessWidget {
 
   static Color colorOf(Account? a) => a == null
       ? ink
-      : switch (a.bank) { Bank.cbe => const Color(0xFF5A1E6B), Bank.telebirr => const Color(0xFF0B5CA8), Bank.awash => const Color(0xFF1D2B6B), null => const Color(0xFF14523A) };
+      : switch (a.bank) {
+          Bank.cbe => const Color(0xFF5A1E6B),
+          Bank.telebirr => const Color(0xFF0B5CA8),
+          Bank.awash => const Color(0xFF1D2B6B),
+          null => const Color(0xFF14523A),
+        };
 
   @override
   Widget build(BuildContext c) {
@@ -28,64 +33,108 @@ class BankCard extends StatelessWidget {
     final name = a == null ? s.t('allMoney') : s.accountName(a);
     const white = Colors.white;
     return Semantics(
-        container: true,
-        button: onTap != null,
-        child: AspectRatio(
-            aspectRatio: 85.6 / 53.98,
-            child: DecoratedBox(
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 6))]),
-                child: Material(
-                    color: colorOf(a),
-                    clipBehavior: Clip.antiAlias,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                        onTap: onTap,
-                        child: CustomPaint(
-                            painter: _Land(a?.id ?? 0),
-                            child: FittedBox(
-                                // Drawn at one size and scaled, so proportions never break.
-                                child: SizedBox(
-                                    width: 320,
-                                    height: 320 * 53.98 / 85.6,
-                                    child: MediaQuery.withNoTextScaling(
-                                        child: Padding(
-                                            padding: const EdgeInsets.fromLTRB(20, 12, 12, 16),
-                                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                              Row(children: [
-                                                Expanded(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: white, fontSize: 17, fontWeight: FontWeight.w700))),
-                                                IconButton(tooltip: s.t(s.hideMoney ? 'show' : 'hide'), onPressed: onEye, icon: Icon(s.hideMoney ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: white, size: 21)),
-                                              ]),
-                                              Row(children: [
-                                                const _Chip(),
-                                                const SizedBox(width: 12),
-                                                if (a != null && a.bank != null) Text(a.digits.isEmpty ? '' : '••••  ${a.digits}', semanticsLabel: a.digits, style: figures(13, color: const Color(0xE6FFFFFF), weight: FontWeight.w500)),
-                                              ]),
-                                              const Spacer(),
-                                              Padding(
-                                                  padding: const EdgeInsets.only(right: 8),
-                                                  child: FittedBox(
-                                                      fit: BoxFit.scaleDown,
-                                                      alignment: Alignment.centerLeft,
-                                                      child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-                                                        Text(s.hideMoney ? '••••••' : fmtSigned(value), style: figures(32, color: white, weight: FontWeight.w700, width: 75)),
-                                                        const SizedBox(width: 6),
-                                                        Text(s.t('birr'), style: const TextStyle(color: white, fontSize: 15)),
-                                                      ]))),
-                                              const SizedBox(height: 10),
-                                              Row(children: [
-                                                _side(s, sums.income, true),
-                                                const SizedBox(width: 14),
-                                                _side(s, sums.spent, false),
-                                              ]),
-                                            ]))))))))))));
+      container: true,
+      button: onTap != null,
+      child: AspectRatio(
+        aspectRatio: 85.6 / 53.98,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: const [BoxShadow(color: Color(0x40000000), blurRadius: 14, offset: Offset(0, 6))],
+          ),
+          child: Material(
+            color: colorOf(a),
+            clipBehavior: Clip.antiAlias,
+            borderRadius: BorderRadius.circular(16),
+            child: InkWell(
+              onTap: onTap,
+              child: CustomPaint(
+                painter: _Land(a?.id ?? 0),
+                child: FittedBox(
+                  // Drawn at one size and scaled, so proportions never break.
+                  child: SizedBox(
+                    width: 320,
+                    height: 320 * 53.98 / 85.6,
+                    child: MediaQuery.withNoTextScaling(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 12, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: white, fontSize: 17, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                IconButton(
+                                  tooltip: s.t(s.hideMoney ? 'show' : 'hide'),
+                                  onPressed: onEye,
+                                  icon: Icon(s.hideMoney ? Icons.visibility_off_outlined : Icons.visibility_outlined, color: white, size: 21),
+                                ),
+                              ],
+                            ),
+                            Row(
+                              children: [
+                                const _Chip(),
+                                const SizedBox(width: 12),
+                                if (a != null && a.bank != null)
+                                  Text(
+                                    a.digits.isEmpty ? '' : '••••  ${a.digits}',
+                                    semanticsLabel: a.digits,
+                                    style: figures(13, color: const Color(0xE6FFFFFF), weight: FontWeight.w500),
+                                  ),
+                              ],
+                            ),
+                            const Spacer(),
+                            Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(
+                                      s.hideMoney ? '••••••' : fmtSigned(value),
+                                      style: figures(32, color: white, weight: FontWeight.w700),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(s.t('birr'), style: const TextStyle(color: white, fontSize: 15)),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            Row(children: [_side(s, sums.income, true), const SizedBox(width: 14), _side(s, sums.spent, false)]),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _side(Store s, int v, bool isIn) => Expanded(
-      child: Row(children: [
+    child: Row(
+      children: [
         Text(s.t(isIn ? 'in' : 'out'), style: const TextStyle(color: Colors.white, fontSize: 13)),
         const SizedBox(width: 6),
         Flexible(child: Money(v, isIn: isIn, size: 13, light: true)),
-      ]));
+      ],
+    ),
+  );
 }
 
 class _Chip extends StatelessWidget {

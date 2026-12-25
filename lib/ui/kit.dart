@@ -8,8 +8,15 @@ import 'l10n.dart';
 
 const ink = Color(0xFF17181C), soft = Color(0xFF5A5C66), moneyIn = Color(0xFF17693F), moneyOut = Color(0xFFB92518);
 const _colors = {
-  'home': Color(0xFFFF8F6B), 'food': Color(0xFFF6C02D), 'family': Color(0xFFC3A6FF), 'shopping': Color(0xFFFF9FC6), 'phone': Color(0xFF79C4F2),
-  'transport': Color(0xFF5FCF9A), 'health': Color(0xFFC9DC55), 'other': Color(0xFFCFD3DA), 'transfer': Color(0xFFE3E1D8),
+  'home': Color(0xFFFF8F6B),
+  'food': Color(0xFFF6C02D),
+  'family': Color(0xFFC3A6FF),
+  'shopping': Color(0xFFFF9FC6),
+  'phone': Color(0xFF79C4F2),
+  'transport': Color(0xFF5FCF9A),
+  'health': Color(0xFFC9DC55),
+  'other': Color(0xFFCFD3DA),
+  'transfer': Color(0xFFE3E1D8),
 };
 const customColors = [0xFFFFB38A, 0xFF9FE0D0, 0xFFB7C9FF, 0xFFE8B4F0, 0xFFE6D08A, 0xFFA9D98C];
 
@@ -23,24 +30,37 @@ class Look extends ThemeExtension<Look> {
   @override
   Look copyWith() => this;
   @override
-  Look lerp(Look? o, double t) => o == null
-      ? this
-      : Look(Color.lerp(ground, o.ground, t)!, Color.lerp(onGround, o.onGround, t)!, Color.lerp(paper, o.paper, t)!);
+  Look lerp(Look? o, double t) => o == null ? this : Look(Color.lerp(ground, o.ground, t)!, Color.lerp(onGround, o.onGround, t)!, Color.lerp(paper, o.paper, t)!);
 }
 
 ThemeData theme(Look l, Brightness b) => ThemeData(
-      brightness: b,
-      fontFamily: 'Instrument',
-      fontFamilyFallback: const ['Ethiopic'],
-      scaffoldBackgroundColor: l.ground,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFFFCF24), brightness: b, primary: b == Brightness.light ? ink : l.onGround, surface: l.ground),
-      extensions: [l],
-      splashFactory: InkSparkle.splashFactory,
-      snackBarTheme: const SnackBarThemeData(backgroundColor: ink, contentTextStyle: TextStyle(color: Colors.white, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic'], fontSize: 15), behavior: SnackBarBehavior.floating),
-      dialogTheme: DialogThemeData(backgroundColor: l.paper, shape: const RoundedRectangleBorder(), titleTextStyle: const TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w700, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic']), contentTextStyle: const TextStyle(color: ink, fontSize: 16, height: 1.45, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic'])),
-      inputDecorationTheme: const InputDecorationTheme(filled: false, labelStyle: TextStyle(color: soft), hintStyle: TextStyle(color: soft), enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: ink, width: 1.5)), focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: ink, width: 3))),
-      textSelectionTheme: const TextSelectionThemeData(cursorColor: ink, selectionHandleColor: ink, selectionColor: Color(0x55FFCF24)),
-    );
+  brightness: b,
+  fontFamily: 'Instrument',
+  fontFamilyFallback: const ['Ethiopic'],
+  scaffoldBackgroundColor: l.ground,
+  colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFFFCF24), brightness: b, primary: b == Brightness.light ? ink : l.onGround, surface: l.ground),
+  extensions: [l],
+  splashFactory: InkSparkle.splashFactory,
+  snackBarTheme: const SnackBarThemeData(
+    backgroundColor: ink,
+    contentTextStyle: TextStyle(color: Colors.white, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic'], fontSize: 15),
+    behavior: SnackBarBehavior.floating,
+  ),
+  dialogTheme: DialogThemeData(
+    backgroundColor: l.paper,
+    shape: const RoundedRectangleBorder(),
+    titleTextStyle: const TextStyle(color: ink, fontSize: 19, fontWeight: FontWeight.w700, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic']),
+    contentTextStyle: const TextStyle(color: ink, fontSize: 16, height: 1.45, fontFamily: 'Instrument', fontFamilyFallback: ['Ethiopic']),
+  ),
+  inputDecorationTheme: const InputDecorationTheme(
+    filled: false,
+    labelStyle: TextStyle(color: soft),
+    hintStyle: TextStyle(color: soft),
+    enabledBorder: UnderlineInputBorder(borderSide: BorderSide(color: ink, width: 1.5)),
+    focusedBorder: UnderlineInputBorder(borderSide: BorderSide(color: ink, width: 3)),
+  ),
+  textSelectionTheme: const TextSelectionThemeData(cursorColor: ink, selectionHandleColor: ink, selectionColor: Color(0x55FFCF24)),
+);
 
 class StoreScope extends InheritedNotifier<Store> {
   const StoreScope({super.key, required Store store, required super.child}) : super(notifier: store);
@@ -62,10 +82,16 @@ extension StoreText on Store {
   }
 }
 
-/// Figures set like a till receipt. The width axis keeps long amounts on one line.
-TextStyle figures(double size, {FontWeight weight = FontWeight.w600, Color? color, double width = 80}) => TextStyle(
-    fontFamily: 'Martian', fontFamilyFallback: const ['Instrument', 'Ethiopic'], fontSize: size, height: 1.25, color: color, letterSpacing: size > 24 ? -size * .04 : 0,
-    fontWeight: weight, fontVariations: [FontVariation('wght', weight.value.toDouble().clamp(100, 800)), FontVariation('wdth', width)]);
+/// Figures set like a till receipt, in a narrow cut so long amounts fit on one line.
+TextStyle figures(double size, {FontWeight weight = FontWeight.w500, Color? color}) => TextStyle(
+  fontFamily: 'Martian',
+  fontFamilyFallback: const ['Instrument', 'Ethiopic'],
+  fontSize: size,
+  height: 1.25,
+  color: color,
+  letterSpacing: size > 24 ? -size * .04 : 0,
+  fontWeight: weight,
+);
 
 /// An amount with its direction shown three ways: arrow, sign and colour.
 class Money extends StatelessWidget {
@@ -77,15 +103,34 @@ class Money extends StatelessWidget {
   Widget build(BuildContext c) {
     final s = StoreScope.of(c);
     final color = light ? (isIn ? const Color(0xFFA6F0C2) : const Color(0xFFFFC2B8)) : (isIn ? moneyIn : moneyOut);
-    final text = s.hideMoney ? '••••' : '${isIn ? '+' : '−'}${fmt(santim)}';
+    final text = s.hideMoney
+        ? '••••'
+        : '${santim == 0
+              ? ''
+              : isIn
+              ? '+'
+              : '−'}${fmt(santim)}';
     return Semantics(
-        label: '${s.t(isIn ? 'in' : 'out')} ${s.hideMoney ? '' : '${fmt(santim)} ${s.t('birr')}'}',
-        excludeSemantics: true,
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
+      label: '${s.t(isIn ? 'in' : 'out')} ${s.hideMoney ? '' : '${fmt(santim)} ${s.t('birr')}'}',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Icon(isIn ? Icons.south_west : Icons.north_east, size: size * 1.05, color: color, weight: 700),
           SizedBox(width: size * .25),
-          Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1, style: figures(size, weight: FontWeight.w700, color: color)))),
-        ]));
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                text,
+                maxLines: 1,
+                style: figures(size, weight: FontWeight.w700, color: color),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -94,7 +139,9 @@ class _Torn extends CustomClipper<Path> {
   Path getClip(Size s) {
     const d = 7.0;
     final n = (s.width / 14).round();
-    final p = Path()..lineTo(s.width, 0)..lineTo(s.width, s.height - d);
+    final p = Path()
+      ..lineTo(s.width, 0)
+      ..lineTo(s.width, s.height - d);
     for (var i = 1; i <= n * 2; i++) {
       p.lineTo(s.width * (1 - i / (n * 2)), i.isOdd ? s.height : s.height - d);
     }
@@ -115,26 +162,43 @@ class Paper extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext c) => Padding(
-      padding: margin,
-      child: ClipPath(
-          clipper: _Torn(),
-          child: Material(
-              color: Look.of(c).paper,
-              child: InkWell(
-                  onTap: onTap,
-                  child: DefaultTextStyle.merge(
-                      style: const TextStyle(color: ink, fontSize: 16),
-                      child: IconTheme.merge(
-                          data: const IconThemeData(color: ink),
-                          child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 16, 16, 22),
-                              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                if (title != null) ...[
-                                  Row(children: [Expanded(child: Semantics(header: true, child: Text(title!, style: figures(14)))), ?trailing]),
-                                  const Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Dashes()),
-                                ],
-                                ...children,
-                              ]))))))));
+    padding: margin,
+    child: ClipPath(
+      clipper: _Torn(),
+      child: Material(
+        color: Look.of(c).paper,
+        child: InkWell(
+          onTap: onTap,
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: ink, fontSize: 16),
+            child: IconTheme.merge(
+              data: const IconThemeData(color: ink),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (title != null) ...[
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(header: true, child: Text(title!, style: figures(14))),
+                          ),
+                          ?trailing,
+                        ],
+                      ),
+                      const Padding(padding: EdgeInsets.only(top: 10, bottom: 6), child: Dashes()),
+                    ],
+                    ...children,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class Dashes extends StatelessWidget {
@@ -169,13 +233,28 @@ class Line extends StatelessWidget {
   Widget build(BuildContext c) {
     final st = figures(strong ? 16 : 14, weight: strong ? FontWeight.w800 : FontWeight.w500);
     return MergeSemantics(
-        child: Padding(
-            padding: EdgeInsets.only(top: strong ? 12 : 8),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Flexible(flex: 3, child: Text(label, style: st)),
-              const Expanded(child: Padding(padding: EdgeInsets.fromLTRB(6, 0, 6, 4), child: Dashes(dot: true))),
-              Flexible(flex: 4, child: child ?? Text(value, textAlign: TextAlign.right, style: st)),
-            ])));
+      child: Padding(
+        padding: EdgeInsets.only(top: strong ? 12 : 8),
+        child: LayoutBuilder(
+          builder: (_, b) => Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: b.maxWidth * .46),
+                child: Text(label, style: st),
+              ),
+              const Expanded(
+                child: Padding(padding: EdgeInsets.fromLTRB(6, 0, 6, 4), child: Dashes(dot: true)),
+              ),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: b.maxWidth * .5),
+                child: child ?? Text(value, textAlign: TextAlign.right, style: st),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -189,11 +268,21 @@ class Stamp extends StatelessWidget {
     final s = StoreScope.of(c);
     final none = cat == null;
     return Transform.rotate(
-        angle: none ? 0 : -.045,
-        child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-            decoration: BoxDecoration(color: none ? null : s.catColor(cat), border: Border.all(color: none ? soft : ink, width: 1.5)),
-            child: Text(none ? (isIn ? s.t('in') : '?') : s.cat(cat), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: none ? soft : ink, fontSize: 13, fontWeight: FontWeight.w700))));
+      angle: none ? 0 : -.045,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: none ? null : s.catColor(cat),
+          border: Border.all(color: none ? soft : ink, width: 1.5),
+        ),
+        child: Text(
+          none ? (isIn ? s.t('in') : '?') : s.cat(cat),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: none ? soft : ink, fontSize: 13, fontWeight: FontWeight.w700),
+        ),
+      ),
+    );
   }
 }
 
@@ -205,22 +294,38 @@ class StampPicker extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c);
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final id in [...isIn ? incomeCats : s.catIds, 'transfer'])
-        Semantics(
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final id in [...isIn ? incomeCats : s.catIds, 'transfer'])
+          Semantics(
             button: true,
             selected: value == id,
             child: Material(
-                color: s.catColor(id),
-                shape: Border.all(color: ink, width: value == id ? 4 : 1.5),
-                child: InkWell(
-                    onTap: () => onPick(id),
-                    child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 48, minWidth: 74),
-                        child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 14),
-                            child: Center(widthFactor: 1, heightFactor: 1, child: Text(s.cat(id), style: const TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 15)))))))),
-    ]);
+              color: s.catColor(id),
+              shape: Border.all(color: ink, width: value == id ? 4 : 1.5),
+              child: InkWell(
+                onTap: () => onPick(id),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48, minWidth: 74),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        s.cat(id),
+                        style: const TextStyle(color: ink, fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -235,20 +340,38 @@ class Big extends StatelessWidget {
     final g = Look.of(c).onGround;
     final fg = quiet ? (onGround ? g : ink) : (onGround && g != ink ? ink : Colors.white);
     return Opacity(
-        opacity: onTap == null ? .4 : 1,
-        child: Material(
-            color: quiet ? Colors.transparent : (onGround ? g : ink),
-            shape: quiet ? Border.all(color: fg, width: 1.5) : null,
-            child: InkWell(
-                onTap: onTap,
-                child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 54),
-                    child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          if (icon != null) Padding(padding: const EdgeInsets.only(right: 8), child: Icon(icon, color: fg, size: 20)),
-                          Flexible(child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w700))),
-                        ]))))));
+      opacity: onTap == null ? .4 : 1,
+      child: Material(
+        color: quiet ? Colors.transparent : (onGround ? g : ink),
+        shape: quiet ? Border.all(color: fg, width: 1.5) : null,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 54),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (icon != null)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: Icon(icon, color: fg, size: 20),
+                    ),
+                  Flexible(
+                    child: Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: fg, fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -259,21 +382,39 @@ class Seg<T> extends StatelessWidget {
   final ValueChanged<T> onPick;
   @override
   Widget build(BuildContext c) => Container(
-      decoration: BoxDecoration(border: Border.all(color: ink, width: 1.5), color: Look.of(c).paper),
-      child: Row(children: [
+    decoration: BoxDecoration(
+      border: Border.all(color: ink, width: 1.5),
+      color: Look.of(c).paper,
+    ),
+    child: Row(
+      children: [
         for (final e in options.entries)
           Expanded(
-              child: Semantics(
-                  button: true,
-                  selected: e.key == value,
-                  child: Material(
-                      color: e.key == value ? ink : Colors.transparent,
-                      child: InkWell(
-                          onTap: () => onPick(e.key),
-                          child: ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 48),
-                              child: Center(heightFactor: 1, child: Text(e.value, textAlign: TextAlign.center, style: TextStyle(color: e.key == value ? Colors.white : ink, fontWeight: FontWeight.w700, fontSize: 15))))))))
-      ]));
+            child: Semantics(
+              button: true,
+              selected: e.key == value,
+              child: Material(
+                color: e.key == value ? ink : Colors.transparent,
+                child: InkWell(
+                  onTap: () => onPick(e.key),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Center(
+                      heightFactor: 1,
+                      child: Text(
+                        e.value,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: e.key == value ? Colors.white : ink, fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// A second-level page with a plain back button.
@@ -286,17 +427,39 @@ class SubPage extends StatelessWidget {
   Widget build(BuildContext c) {
     final g = Look.of(c).onGround;
     return Scaffold(
-        body: SafeArea(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Padding(
-          padding: const EdgeInsets.fromLTRB(8, 6, 20, 10),
-          child: Row(children: [
-            IconButton(tooltip: StoreScope.of(c).t('back'), onPressed: () => Navigator.maybePop(c), icon: Icon(Icons.arrow_back, color: g)),
-            Expanded(child: Semantics(header: true, child: Text(title, style: TextStyle(color: g, fontSize: 24, fontWeight: FontWeight.w700)))),
-          ])),
-      Expanded(child: ListView(padding: const EdgeInsets.only(bottom: 20), children: children)),
-      if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12), child: bottom),
-    ])));
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 20, 10),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: StoreScope.of(c).t('back'),
+                    onPressed: () => Navigator.maybePop(c),
+                    icon: Icon(Icons.arrow_back, color: g),
+                  ),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: TextStyle(color: g, fontSize: 24, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: ListView(padding: const EdgeInsets.only(bottom: 20), children: children),
+            ),
+            if (bottom != null) Padding(padding: const EdgeInsets.fromLTRB(20, 8, 20, 12), child: bottom),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -309,16 +472,31 @@ void say(BuildContext c, String text) => ScaffoldMessenger.of(c)
 Future<bool> confirmBox(BuildContext c, String title, String body, String yes) async {
   final s = StoreScope.read(c);
   return await showDialog<bool>(
-          context: c,
-          builder: (d) => AlertDialog(title: Text(title), content: Text(body), actions: [
-                TextButton(onPressed: () => Navigator.pop(d, false), child: Text(s.t('cancel'), style: const TextStyle(color: ink))),
-                TextButton(onPressed: () => Navigator.pop(d, true), child: Text(yes, style: const TextStyle(color: moneyOut, fontWeight: FontWeight.w700))),
-              ])) ??
+        context: c,
+        builder: (d) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: Text(s.t('cancel'), style: const TextStyle(color: ink)),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: Text(
+                yes,
+                style: const TextStyle(color: moneyOut, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ) ??
       false;
 }
 
 /// Asks for one line of text. An empty answer is allowed; null means cancelled.
-Future<String?> askText(BuildContext c, String title, {String initial = '', bool number = false, String? help, String? other}) => showDialog<String>(context: c, builder: (_) => _Ask(title, initial, number, help, other));
+Future<String?> askText(BuildContext c, String title, {String initial = '', bool number = false, String? help, String? other}) =>
+    showDialog<String>(context: c, builder: (_) => _Ask(title, initial, number, help, other));
 
 /// Asks for an amount in birr. Returns santim, -1 for the [other] button, or null.
 Future<int?> askAmount(BuildContext c, String title, {int? initial, String? help, String? other, bool zero = false}) async {
@@ -351,25 +529,52 @@ class _AskState extends State<_Ask> {
   Widget build(BuildContext c) {
     final s = StoreScope.of(c);
     return AlertDialog(
-        scrollable: true,
-        title: Text(widget.title),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      scrollable: true,
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           TextField(
-              controller: ctl,
-              autofocus: true,
-              maxLength: widget.number ? null : 80,
-              keyboardType: widget.number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => setState(() {}),
-              onSubmitted: (v) => ok ? Navigator.pop(c, v) : null,
-              style: widget.number ? figures(26, color: ink) : const TextStyle(color: ink, fontSize: 18),
-              decoration: InputDecoration(suffixText: widget.number ? s.t('birr') : null, suffixStyle: const TextStyle(color: soft, fontSize: 16), counterText: '')),
-          if (widget.help != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(widget.help!, style: const TextStyle(color: soft, fontSize: 14))),
-        ]),
-        actions: [
-          if (widget.other != null) TextButton(onPressed: () => Navigator.pop(c, '\u0000'), child: Text(widget.other!, style: const TextStyle(color: moneyOut))),
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(s.t('cancel'), style: const TextStyle(color: ink))),
-          TextButton(onPressed: ok ? () => Navigator.pop(c, ctl.text) : null, child: Text(s.t('save'), style: TextStyle(color: ok ? ink : soft, fontWeight: FontWeight.w700))),
-        ]);
+            controller: ctl,
+            autofocus: true,
+            maxLength: widget.number ? null : 80,
+            keyboardType: widget.number ? const TextInputType.numberWithOptions(decimal: true) : TextInputType.text,
+            textCapitalization: TextCapitalization.sentences,
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (v) => ok ? Navigator.pop(c, v) : null,
+            style: widget.number ? figures(26, color: ink) : const TextStyle(color: ink, fontSize: 18),
+            decoration: InputDecoration(
+              suffixText: widget.number ? s.t('birr') : null,
+              suffixStyle: const TextStyle(color: soft, fontSize: 16),
+              counterText: '',
+            ),
+          ),
+          if (widget.help != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(widget.help!, style: const TextStyle(color: soft, fontSize: 14)),
+            ),
+        ],
+      ),
+      actions: [
+        if (widget.other != null)
+          TextButton(
+            onPressed: () => Navigator.pop(c, '\u0000'),
+            child: Text(widget.other!, style: const TextStyle(color: moneyOut)),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: Text(s.t('cancel'), style: const TextStyle(color: ink)),
+        ),
+        TextButton(
+          onPressed: ok ? () => Navigator.pop(c, ctl.text) : null,
+          child: Text(
+            s.t('save'),
+            style: TextStyle(color: ok ? ink : soft, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
   }
 }

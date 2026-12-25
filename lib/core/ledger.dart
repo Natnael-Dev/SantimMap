@@ -17,11 +17,11 @@ class RawSms {
 
 class Account {
   Account(Map<String, Object?> r)
-      : id = r['id'] as int,
-        bank = Bank.byName(r['bank'] as String?),
-        digits = r['digits'] as String,
-        name = r['name'] as String?,
-        opening = r['opening'] as int;
+    : id = r['id'] as int,
+      bank = Bank.byName(r['bank'] as String?),
+      digits = r['digits'] as String,
+      name = r['name'] as String?,
+      opening = r['opening'] as int;
   final int id, opening;
   final Bank? bank;
   final String digits;
@@ -30,26 +30,26 @@ class Account {
 
 class Tx {
   Tx(Map<String, Object?> r)
-      : id = r['id'] as int,
-        accountId = r['account_id'] as int,
-        at = DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
-        seq = r['seq'] as int,
-        isIn = r['is_in'] == 1,
-        amount = r['amount'] as int,
-        fee = r['fee'] as int,
-        balance = r['balance'] as int?,
-        parsedParty = r['party'] as String?,
-        userParty = r['user_party'] as String?,
-        ref = r['ref'] as String?,
-        link = r['link'] as String?,
-        body = r['body'] as String?,
-        cat = r['cat'] as String?,
-        note = r['note'] as String?,
-        warning = r['warning'] as String?,
-        known = r['known'] == 1,
-        checked = r['checked'] == 1,
-        hidden = r['hidden'] == 1,
-        sms = r['sms_key'] != null;
+    : id = r['id'] as int,
+      accountId = r['account_id'] as int,
+      at = DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
+      seq = r['seq'] as int,
+      isIn = r['is_in'] == 1,
+      amount = r['amount'] as int,
+      fee = r['fee'] as int,
+      balance = r['balance'] as int?,
+      parsedParty = r['party'] as String?,
+      userParty = r['user_party'] as String?,
+      ref = r['ref'] as String?,
+      link = r['link'] as String?,
+      body = r['body'] as String?,
+      cat = r['cat'] as String?,
+      note = r['note'] as String?,
+      warning = r['warning'] as String?,
+      known = r['known'] == 1,
+      checked = r['checked'] == 1,
+      hidden = r['hidden'] == 1,
+      sms = r['sms_key'] != null;
   final int id, accountId, seq, amount, fee;
   final int? balance;
   final DateTime at;
@@ -64,13 +64,13 @@ class Tx {
 
 class Issue {
   Issue(Map<String, Object?> r)
-      : id = r['id'] as int,
-        bank = Bank.byName(r['bank'] as String)!,
-        at = DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
-        body = r['body'] as String,
-        reason = r['reason'] as String,
-        amount = r['amount'] as int?,
-        balance = r['balance'] as int?;
+    : id = r['id'] as int,
+      bank = Bank.byName(r['bank'] as String)!,
+      at = DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
+      body = r['body'] as String,
+      reason = r['reason'] as String,
+      amount = r['amount'] as int?,
+      balance = r['balance'] as int?;
   final int id;
   final Bank bank;
   final DateTime at;
@@ -80,11 +80,11 @@ class Issue {
 
 class Debt {
   Debt(Map<String, Object?> r)
-      : id = r['id'] as int,
-        person = r['person'] as String,
-        amount = r['amount'] as int,
-        at = DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
-        note = r['note'] as String?;
+    : id = r['id'] as int,
+      person = r['person'] as String,
+      amount = r['amount'] as int,
+      at = DateTime.fromMillisecondsSinceEpoch(r['at'] as int),
+      note = r['note'] as String?;
   final int id, amount; // Above zero: they owe me. Below zero: I owe them.
   final String person;
   final DateTime at;
@@ -122,17 +122,19 @@ class Ledger {
   final Database db;
 
   static Future<Ledger> open(String path, {DatabaseFactory? factory}) async {
-    final db = await (factory ?? databaseFactory).openDatabase(path,
-        options: OpenDatabaseOptions(
-          version: ledgerVersion,
-          onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
-          onCreate: (d, _) async {
-            for (final s in _schema) {
-              await d.execute(s);
-            }
-            await d.insert('accounts', {'bank': null, 'digits': 'cash', 'name': null});
-          },
-        ));
+    final db = await (factory ?? databaseFactory).openDatabase(
+      path,
+      options: OpenDatabaseOptions(
+        version: ledgerVersion,
+        onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
+        onCreate: (d, _) async {
+          for (final s in _schema) {
+            await d.execute(s);
+          }
+          await d.insert('accounts', {'bank': null, 'digits': 'cash', 'name': null});
+        },
+      ),
+    );
     return Ledger(db);
   }
 
@@ -192,9 +194,15 @@ class Ledger {
     });
   }
 
-  Future<void> _issue(Transaction t, String key, Bank b, RawSms m, String reason, int? amount, int? balance) => t.insert('issues',
-      {'sms_key': key, 'bank': b.name, 'at': m.at, 'body': m.body.trim(), 'reason': reason, 'amount': amount, 'balance': balance},
-      conflictAlgorithm: ConflictAlgorithm.ignore);
+  Future<void> _issue(Transaction t, String key, Bank b, RawSms m, String reason, int? amount, int? balance) => t.insert('issues', {
+    'sms_key': key,
+    'bank': b.name,
+    'at': m.at,
+    'body': m.body.trim(),
+    'reason': reason,
+    'amount': amount,
+    'balance': balance,
+  }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
   /// Finds the account a message belongs to. Banks that never name the account
   /// share one record until a message gives its last digits.
@@ -221,17 +229,16 @@ class Ledger {
   Future<Map<String, String>> kv() async => {for (final r in await db.query('kv')) r['k'] as String: r['v'] as String};
   Future<void> put(String k, String v) => db.insert('kv', {'k': k, 'v': v}, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  Future<int> addManual({required int accountId, required bool isIn, required int amount, String? cat, String? party, String? note, required DateTime at}) =>
-      db.insert('txs', {
-        'account_id': accountId,
-        'at': at.millisecondsSinceEpoch,
-        'seq': at.millisecondsSinceEpoch,
-        'is_in': isIn ? 1 : 0,
-        'amount': amount,
-        'cat': cat,
-        'party': party,
-        'note': note,
-      });
+  Future<int> addManual({required int accountId, required bool isIn, required int amount, String? cat, String? party, String? note, required DateTime at}) => db.insert('txs', {
+    'account_id': accountId,
+    'at': at.millisecondsSinceEpoch,
+    'seq': at.millisecondsSinceEpoch,
+    'is_in': isIn ? 1 : 0,
+    'amount': amount,
+    'cat': cat,
+    'party': party,
+    'note': note,
+  });
 
   Future<void> edit(int id, Map<String, Object?> values) => db.update('txs', values, where: 'id = ?', whereArgs: [id]);
 
@@ -240,38 +247,38 @@ class Ledger {
 
   /// The person answers an unclear message: it was a payment, or it was not.
   Future<void> settleIssue(Issue i, {bool? isIn, int? amount}) => db.transaction((t) async {
-        final n = await t.update('issues', {'done': 1}, where: 'id = ? AND done = 0', whereArgs: [i.id]);
-        if (n == 0 || isIn == null || amount == null) return;
-        final key = (await t.query('issues', columns: ['sms_key'], where: 'id = ?', whereArgs: [i.id])).first['sms_key'];
-        await t.insert('txs', {
-          'account_id': await _account(t, i.bank, null),
-          'bank': i.bank.name,
-          'at': i.at.millisecondsSinceEpoch,
-          'seq': i.at.millisecondsSinceEpoch,
-          'is_in': isIn ? 1 : 0,
-          'amount': amount,
-          'balance': i.balance,
-          'body': i.body,
-          'checked': 1,
-          'sms_key': key,
-        });
-      });
+    final n = await t.update('issues', {'done': 1}, where: 'id = ? AND done = 0', whereArgs: [i.id]);
+    if (n == 0 || isIn == null || amount == null) return;
+    final key = (await t.query('issues', columns: ['sms_key'], where: 'id = ?', whereArgs: [i.id])).first['sms_key'];
+    await t.insert('txs', {
+      'account_id': await _account(t, i.bank, null),
+      'bank': i.bank.name,
+      'at': i.at.millisecondsSinceEpoch,
+      'seq': i.at.millisecondsSinceEpoch,
+      'is_in': isIn ? 1 : 0,
+      'amount': amount,
+      'balance': i.balance,
+      'body': i.body,
+      'checked': 1,
+      'sms_key': key,
+    });
+  });
 
   Future<void> learn(String party, String cat) => db.transaction((t) async {
-        await t.insert('rules', {'party': partyKey(party), 'cat': cat}, conflictAlgorithm: ConflictAlgorithm.replace);
-        for (final r in await t.query('txs', where: 'cat IS NULL AND is_in = 0')) {
-          final p = (r['user_party'] ?? r['party']) as String?;
-          if (p != null && partyKey(p) == partyKey(party)) {
-            await t.update('txs', {'cat': cat}, where: 'id = ?', whereArgs: [r['id']]);
-          }
-        }
-      });
+    await t.insert('rules', {'party': partyKey(party), 'cat': cat}, conflictAlgorithm: ConflictAlgorithm.replace);
+    for (final r in await t.query('txs', where: 'cat IS NULL AND is_in = 0')) {
+      final p = (r['user_party'] ?? r['party']) as String?;
+      if (p != null && partyKey(p) == partyKey(party)) {
+        await t.update('txs', {'cat': cat}, where: 'id = ?', whereArgs: [r['id']]);
+      }
+    }
+  });
 
   Future<Map<String, Object?>> export() async => {
-        'app': 'santimmap',
-        'version': ledgerVersion,
-        'tables': {for (final t in ledgerTables) t: await db.query(t)},
-      };
+    'app': 'santimmap',
+    'version': ledgerVersion,
+    'tables': {for (final t in ledgerTables) t: await db.query(t)},
+  };
 
   /// Replaces everything, or changes nothing if any row is bad.
   Future<void> restore(Map<String, Object?> data) async {
@@ -294,10 +301,10 @@ class Ledger {
   }
 
   Future<void> clear() => db.transaction((t) async {
-        await t.execute('PRAGMA defer_foreign_keys = ON');
-        for (final n in ledgerTables) {
-          await t.delete(n);
-        }
-        await t.insert('accounts', {'bank': null, 'digits': 'cash', 'name': null});
-      });
+    await t.execute('PRAGMA defer_foreign_keys = ON');
+    for (final n in ledgerTables) {
+      await t.delete(n);
+    }
+    await t.insert('accounts', {'bank': null, 'digits': 'cash', 'name': null});
+  });
 }

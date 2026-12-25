@@ -59,63 +59,106 @@ class BudgetPage extends StatelessWidget {
     }
 
     final ids = [...s.catIds]..sort((a, b) => (spent[b] ?? 0).compareTo(spent[a] ?? 0));
-    return ListView(padding: const EdgeInsets.only(top: 10, bottom: 16), children: [
-      Paper(title: '${s.t('limit')}, ${monthLabel(s.period, am: s.am, ethiopian: s.ethiopian)}', children: [
-        if (limit == null) ...[
-          Text(s.t('limitHelp')),
-          const SizedBox(height: 12),
-          Big(s.t('setLimit'), edit),
-        ] else ...[
-          Row(children: [
-            Expanded(
-                child: InkWell(
-                    onTap: edit,
-                    child: Semantics(
+    return ListView(
+      padding: const EdgeInsets.only(top: 10, bottom: 16),
+      children: [
+        Paper(
+          title: '${s.t('limit')}, ${monthLabel(s.period, am: s.am, ethiopian: s.ethiopian)}',
+          children: [
+            if (limit == null) ...[
+              Text(s.t('limitHelp')),
+              const SizedBox(height: 12),
+              Big(s.t('setLimit'), edit),
+            ] else ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: edit,
+                      child: Semantics(
                         button: true,
                         label: '${s.t('change')} ${s.t('limit')}',
-                        child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(m(limit), style: figures(44, weight: FontWeight.w800, width: 75)))))),
-            IconButton(tooltip: s.t('change'), onPressed: edit, icon: const Icon(Icons.edit_outlined, color: ink)),
-          ]),
-          _LimitSlider(limit),
-          Line(s.t('out'), '', child: Align(alignment: Alignment.centerRight, child: Money(s.month.spent, isIn: false, size: 15))),
-          Line(s.t(left! < 0 ? 'over' : 'left'), m(left), strong: true),
-          Line(s.t('perDay'), m(s.perDay!)),
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text(s.t('perDayHelp'), style: const TextStyle(color: soft, fontSize: 13))),
-        ],
-      ]),
-      Padding(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(m(limit), style: figures(44, weight: FontWeight.w800)),
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: s.t('change'),
+                    onPressed: edit,
+                    icon: const Icon(Icons.edit_outlined, color: ink),
+                  ),
+                ],
+              ),
+              _LimitSlider(limit),
+              Line(s.t('out'), '', child: Money(s.month.spent, isIn: false, size: 15)),
+              Line(s.t(left! < 0 ? 'over' : 'left'), m(left), strong: true),
+              Line(s.t('perDay'), m(s.perDay!)),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(s.t('perDayHelp'), style: const TextStyle(color: soft, fontSize: 13)),
+              ),
+            ],
+          ],
+        ),
+        Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: LayoutBuilder(builder: (c, b) {
-            final size = Size(b.maxWidth, min(380, b.maxWidth * 1.02));
-            final items = {...spent, if (left != null && left > 0) 'left': left};
-            final list = plots(items.isEmpty ? {'left': 1} : items, size);
-            return SizedBox(
+          child: LayoutBuilder(
+            builder: (c, b) {
+              final size = Size(b.maxWidth, min(380, b.maxWidth * 1.02));
+              final items = {...spent, if (left != null && left > 0) 'left': left};
+              final list = plots(items.isEmpty ? {'left': 1} : items, size);
+              return SizedBox(
                 height: size.height,
-                child: Stack(clipBehavior: Clip.hardEdge, children: [
-                  for (final p in list)
-                    AnimatedPositioned.fromRect(
+                child: Stack(
+                  clipBehavior: Clip.hardEdge,
+                  children: [
+                    for (final p in list)
+                      AnimatedPositioned.fromRect(
                         key: ValueKey(p.id),
                         rect: p.r,
                         duration: MediaQuery.disableAnimationsOf(c) ? Duration.zero : const Duration(milliseconds: 420),
                         curve: Curves.easeOutCubic,
-                        child: _PlotTile(p, name: p.id == 'left' ? s.t('left') : s.cat(p.id == 'unsorted' ? null : p.id), value: items.isEmpty ? '' : m(p.v), onTap: p.id == 'left' ? edit : () => onCat(p.id))),
-                ]));
-          })),
-      Padding(padding: const EdgeInsets.fromLTRB(20, 18, 20, 10), child: Text(s.t('tapCap'), style: TextStyle(color: Look.of(c).onGround, fontWeight: FontWeight.w600))),
-      for (final id in ids)
+                        child: _PlotTile(
+                          p,
+                          name: p.id == 'left' ? s.t('left') : s.cat(p.id == 'unsorted' ? null : p.id),
+                          value: items.isEmpty ? '' : m(p.v),
+                          onTap: p.id == 'left' ? edit : () => onCat(p.id),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
         Padding(
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 10),
+          child: Text(
+            s.t('tapCap'),
+            style: TextStyle(color: Look.of(c).onGround, fontWeight: FontWeight.w600),
+          ),
+        ),
+        for (final id in ids)
+          Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
             child: _Parcel(
-                name: s.cat(id),
-                color: s.catColor(id),
-                part: caps[id] == null ? 0 : (spent[id] ?? 0) / caps[id]!,
-                text: caps[id] == null ? '${m(spent[id] ?? 0)}  ${s.t('noLimit')}' : '${m(spent[id] ?? 0)} / ${m(caps[id]!)}',
-                over: caps[id] != null && (spent[id] ?? 0) > caps[id]! ? '${s.t('over')} ${m(spent[id]! - caps[id]!)}' : null,
-                onTap: () async {
-                  final v = await askAmount(c, '${s.t('capFor')} ${s.cat(id)}', initial: caps[id], other: caps[id] == null ? null : s.t('removeLimit'));
-                  if (v != null) await s.setCap(id, v < 0 ? null : v);
-                })),
-    ]);
+              name: s.cat(id),
+              color: s.catColor(id),
+              part: caps[id] == null ? 0 : (spent[id] ?? 0) / caps[id]!,
+              text: caps[id] == null ? '${m(spent[id] ?? 0)}  ${s.t('noLimit')}' : '${m(spent[id] ?? 0)} / ${m(caps[id]!)}',
+              over: caps[id] != null && (spent[id] ?? 0) > caps[id]! ? '${s.t('over')} ${m(spent[id]! - caps[id]!)}' : null,
+              onTap: () async {
+                final v = await askAmount(c, '${s.t('capFor')} ${s.cat(id)}', initial: caps[id], other: caps[id] == null ? null : s.t('removeLimit'));
+                if (v != null) await s.setCap(id, v < 0 ? null : v);
+              },
+            ),
+          ),
+      ],
+    );
   }
 }
 
@@ -137,8 +180,10 @@ class _LimitSliderState extends State<_LimitSlider> {
     if (widget.limit > top) top = _top();
     final v = drag ?? widget.limit.toDouble();
     int snap(double x) => max(50000, (x / 50000).round() * 50000);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Slider(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Slider(
           value: v.clamp(0, top),
           max: top,
           activeColor: ink,
@@ -149,9 +194,11 @@ class _LimitSliderState extends State<_LimitSlider> {
           onChangeEnd: (x) async {
             await s.set('limit', '${snap(x)}');
             if (mounted) setState(() => drag = null);
-          }),
-      if (drag != null) Text('${whole(snap(drag!))} ${s.t('birr')}', style: figures(15)),
-    ]);
+          },
+        ),
+        if (drag != null) Text('${whole(snap(drag!))} ${s.t('birr')}', style: figures(15)),
+      ],
+    );
   }
 }
 
@@ -165,30 +212,55 @@ class _PlotTile extends StatelessWidget {
     final s = StoreScope.of(c), dark = Theme.of(c).brightness == Brightness.dark;
     final big = p.r.width > 120 && p.r.height > 90, tiny = p.r.width < 40 || p.r.height < 30, isLeft = p.id == 'left';
     return Semantics(
-        button: true,
-        label: '$name $value ${s.t('birr')}',
-        excludeSemantics: true,
-        child: Container(
-            decoration: BoxDecoration(border: Border.all(color: Look.of(c).ground, width: 1.5)),
-            child: Material(
-                color: isLeft ? (dark ? const Color(0xFFDCD6BE) : const Color(0xFFFFF3C4)) : (p.id == 'unsorted' ? Colors.white : s.catColor(p.id)),
-                child: InkWell(
-                    onTap: onTap,
-                    child: CustomPaint(
-                        painter: isLeft || p.id == 'unsorted' ? _Ground(isLeft) : null,
-                        child: tiny
-                            ? const SizedBox.expand()
-                            : Padding(
-                                padding: EdgeInsets.all(big ? 11 : 6),
-                                child: MediaQuery.withClampedTextScaling(
-                                    maxScaleFactor: 1.2,
-                                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                      Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.topLeft, child: Text(name, style: TextStyle(color: ink, fontSize: big ? 23 : 15, height: 1.2, fontWeight: FontWeight.w700)))),
-                                      if (p.r.height > 56) ...[
-                                        const Spacer(),
-                                        Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.bottomLeft, child: Text(value, style: figures(big ? 16 : 13, color: ink)))),
-                                      ],
-                                    ]))))))));
+      button: true,
+      label: '$name $value ${s.t('birr')}',
+      excludeSemantics: true,
+      child: Container(
+        decoration: BoxDecoration(border: Border.all(color: Look.of(c).ground, width: 1.5)),
+        child: Material(
+          color: isLeft ? (dark ? const Color(0xFFDCD6BE) : const Color(0xFFFFF3C4)) : (p.id == 'unsorted' ? Colors.white : s.catColor(p.id)),
+          child: InkWell(
+            onTap: onTap,
+            child: CustomPaint(
+              painter: isLeft || p.id == 'unsorted' ? _Ground(isLeft) : null,
+              child: tiny
+                  ? const SizedBox.expand()
+                  : Padding(
+                      padding: EdgeInsets.all(big ? 11 : 6),
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.topLeft,
+                                child: Text(
+                                  name,
+                                  style: TextStyle(color: ink, fontSize: big ? 23 : 15, height: 1.2, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                            if (p.r.height > 56) ...[
+                              const Spacer(),
+                              Flexible(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.bottomLeft,
+                                  child: Text(value, style: figures(big ? 16 : 13, color: ink)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -228,24 +300,68 @@ class _Parcel extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext c) => Material(
-      color: Look.of(c).paper,
-      child: InkWell(
-          onTap: onTap,
-          child: Stack(children: [
-            Positioned.fill(child: Align(alignment: Alignment.centerLeft, child: FractionallySizedBox(widthFactor: part.clamp(0, 1).toDouble(), heightFactor: 1, child: ColoredBox(color: color)))),
-            Positioned(left: 0, top: 0, bottom: 0, width: 8, child: ColoredBox(color: color)),
-            ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 58),
-                child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
-                    child: Row(children: [
-                      Expanded(child: Text(name, style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w700))),
-                      Flexible(
-                          flex: 2,
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisAlignment: MainAxisAlignment.center, children: [
-                            Text(text, textAlign: TextAlign.right, style: figures(13, color: ink)),
-                            if (over != null) Row(mainAxisSize: MainAxisSize.min, children: [const Icon(Icons.warning_amber, size: 15, color: ink), const SizedBox(width: 4), Flexible(child: Text(over!, style: const TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700)))]),
-                          ])),
-                    ]))),
-          ])));
+    color: Look.of(c).paper,
+    child: InkWell(
+      onTap: onTap,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: part.clamp(0, 1).toDouble(),
+                heightFactor: 1,
+                child: ColoredBox(color: color),
+              ),
+            ),
+          ),
+          Positioned(left: 0, top: 0, bottom: 0, width: 8, child: ColoredBox(color: color)),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 58),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name,
+                      style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          text,
+                          textAlign: TextAlign.right,
+                          style: figures(13, color: ink),
+                        ),
+                        if (over != null)
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.warning_amber, size: 15, color: ink),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  over!,
+                                  style: const TextStyle(color: ink, fontSize: 13, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
 }

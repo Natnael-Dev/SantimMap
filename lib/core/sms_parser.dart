@@ -94,10 +94,7 @@ final _out = [
   _re(r'\byou have (?:successfully )?(?:transferred|paid|sent|withdrawn|bought|purchased|recharged)\b'),
   _re(r'\b(?:has been|have been|was|is) (?:successfully )?debited\b'),
 ];
-final _in = [
-  _re(r'\byou have (?:successfully )?received\b'),
-  _re(r'\b(?:has been|have been|was|is) (?:successfully )?credited\b'),
-];
+final _in = [_re(r'\byou have (?:successfully )?received\b'), _re(r'\b(?:has been|have been|was|is) (?:successfully )?credited\b')];
 final _failed = _re(r'\b(?:failed|unsuccessful|declined|rejected|cancell?ed|insufficient|not (?:been )?(?:successful|completed|processed)|could not|unable to)\b');
 final _reversed = _re(r'\b(?:revers(?:ed|al)|refund(?:ed)?)\b');
 final _code = _re(r'\b(?:otp|one[- ]time (?:password|pin|code)|verification code|security code|activation code)\b');
@@ -117,9 +114,15 @@ final _url = _re(r'https://[^\s<>"]+');
 
 // Layouts seen in real messages. See test/fixtures.dart.
 final _known = {
-  Bank.awash: _re(r'^Dear .*?You have transferred to other bank ETB [\d.,]+ To \d+ \(.+?\) In .+? with charge of [\d.]+ VAT: [\d.]+ EDRRF [\d.]+ ETB\. Your available Balance is ETB [\d.,]+\. Receipt Link: https://'),
-  Bank.cbe: _re(r'^Dear .*?You have successfully transferred ETB [\d.,]+ from account \S+ to account \S+ \(.+?\)\. Service charge of ETB [\d.]+ and VAT\(\d+%\) of ETB [\d.]+ and Disaster Recovery\(\d+%\) of [\d.]+ with total of ETB [\d.,]+\. Your current balance is ETB [\d.,]+\.'),
-  Bank.telebirr: _re(r'^Dear .*?You have paid ETB [\d.,]+ for package .+? purchase made for \d+ on \d+/\d+/\d+ \d+:\d+:\d+\. Your transaction number is \w+\. Your current balance is ETB [\d.,]+?\.\s*To download'),
+  Bank.awash: _re(
+    r'^Dear .*?You have transferred to other bank ETB [\d.,]+ To \d+ \(.+?\) In .+? with charge of [\d.]+ VAT: [\d.]+ EDRRF [\d.]+ ETB\. Your available Balance is ETB [\d.,]+\. Receipt Link: https://',
+  ),
+  Bank.cbe: _re(
+    r'^Dear .*?You have successfully transferred ETB [\d.,]+ from account \S+ to account \S+ \(.+?\)\. Service charge of ETB [\d.]+ and VAT\(\d+%\) of ETB [\d.]+ and Disaster Recovery\(\d+%\) of [\d.]+ with total of ETB [\d.,]+\. Your current balance is ETB [\d.,]+\.',
+  ),
+  Bank.telebirr: _re(
+    r'^Dear .*?You have paid ETB [\d.,]+ for package .+? purchase made for \d+ on \d+/\d+/\d+ \d+:\d+:\d+\. Your transaction number is \w+\. Your current balance is ETB [\d.,]+?\.\s*To download',
+  ),
 };
 
 /// Only these sites are treated as receipts. Other links are never offered.
@@ -180,7 +183,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     if (stated >= amount) fee = stated - amount;
   }
   if (isIn && fee > 0) warning = 'fee';
-  if (!isIn && fee == 0 && _re('(?:charge|fee|commission|VAT)\\b[^.]*?$_money').hasMatch(t) ) warning = 'fee';
+  if (!isIn && fee == 0 && _re('(?:charge|fee|commission|VAT)\\b[^.]*?$_money').hasMatch(t)) warning = 'fee';
   if (balMatch == null && _re(r'\bbalance\b').hasMatch(t)) warning ??= 'balance';
 
   String? link;
@@ -216,9 +219,11 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     category = 'phone';
   } else {
     final named = _re(isIn ? r'\bfrom (?:account )?\S*\d \(([^)]+)\)' : r'\bto (?:account )?\S*\d \(([^)]+)\)').firstMatch(sentence);
-    party = named?[1] ??
-        _re('\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!(?:your )?account\\b|other bank\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by |[,(]|\$)')
-            .firstMatch(sentence.substring(am.end))?[1];
+    party =
+        named?[1] ??
+        _re(
+          '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!(?:your )?account\\b|other bank\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by |[,(]|\$)',
+        ).firstMatch(sentence.substring(am.end))?[1];
   }
   party = party?.trim();
   if (party != null && (party.isEmpty || party.length > 80 || !party.contains(RegExp(r'[^\d\s*+]')))) party = null;
