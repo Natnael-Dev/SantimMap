@@ -29,6 +29,7 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   final store = await _open();
+  await store.startUpdateClock();
   if (store.onboarded) await store.secure();
   store.native.listen(sms: store.syncAfterSms, daily: () => sendDaily(store));
   runApp(SantimMapApp(store));
