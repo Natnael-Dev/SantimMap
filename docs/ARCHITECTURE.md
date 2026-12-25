@@ -62,7 +62,7 @@ flowchart LR
 ## A new release
 
 1. Raise the version in `pubspec.yaml` and `lib/core/version.dart`, and add it to the changelog.
-2. Build and sign with the same key as before. A different key cannot update an installed app.
+2. Build with `flutter build apk`, which also passes the new version number to Android, and sign with the same key as before. A different key cannot update an installed app.
 3. Publish a GitHub release named `v1.2.3` with files that end in `-arm64.apk` and `-arm32.apk`. The version page reads those names.
 
 ## Known limits
