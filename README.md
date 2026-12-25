@@ -63,7 +63,7 @@ More in [Privacy and security](docs/PRIVACY.md).
 2. Open the file. Android asks you to allow installs from your browser: allow it for this once.
 3. Open SantimMap and tap **Read my bank messages**. On Android 15 or later you may first need to open the phone's settings for SantimMap, tap the three dots and choose **Allow restricted settings**.
 
-**Updates.** The app has no internet permission, so it cannot tell you about a new version. Install a new version over the old one and your data stays. To hear about updates, add `https://github.com/Natnael-Dev/SantimMap` to [Obtainium](https://github.com/ImranR98/Obtainium), or choose Watch, Custom, Releases on this page.
+**Updates.** Once a month SantimMap asks if you want to look for a new version, and Settings has **Check for a new version**. Your browser does the checking, because the app cannot go online. Install a new version over the old one and your data stays. To hear about updates on the day, add `https://github.com/Natnael-Dev/SantimMap` to [Obtainium](https://github.com/ImranR98/Obtainium), or choose Watch, Custom, Releases on this page.
 
 ### Build it yourself
 

@@ -10,6 +10,7 @@ import 'package:santimmap/core/calendar.dart';
 import 'package:santimmap/core/ledger.dart';
 import 'package:santimmap/core/money.dart';
 import 'package:santimmap/core/native.dart';
+import 'package:santimmap/core/version.dart';
 import 'package:santimmap/core/sms_parser.dart';
 import 'package:santimmap/core/store.dart';
 import 'package:santimmap/main.dart';
@@ -71,7 +72,8 @@ class FakeNative extends Native {
   @override
   Future<void> setPrivate(bool on) async {}
   @override
-  Future<void> openLink(String url) async {}
+  Future<void> openLink(String url) async => links.add(url);
+  final links = <String>[];
   @override
   Future<void> setWidget(String income, String spent) async => widget = (income, spent);
   (String, String)? widget;
@@ -527,6 +529,44 @@ void main() {
       expect(native.told, isEmpty);
     });
     await end(t);
+  });
+
+  testWidgets('asks once a month to look for a new version, and never goes online itself', (t) async {
+    String days(int n) => '$appVersion:${now.subtract(Duration(days: n)).millisecondsSinceEpoch}';
+    await start(t, kv: {'update': days(29)});
+    expect(find.text('Time to check for a new version'), findsNothing);
+    await t.runAsync(() => s.set('update', days(30)));
+    await t.pumpAndSettle();
+    expect(find.text('Time to check for a new version'), findsOneWidget);
+    await shot(t, '17-update');
+    await t.runAsync(() async {
+      await sendDaily(s);
+      await sendDaily(s);
+    });
+    expect(native.told.map((x) => x.$3.contains('new version')), [true, false], reason: 'the daily message says it once');
+    await tap(t, find.text('Check now'));
+    expect(native.links.single, 'https://natnael-dev.github.io/SantimMap/update/#v=$appVersion&file=arm64&lang=en');
+    await t.pumpAndSettle();
+    expect(find.text('Time to check for a new version'), findsNothing);
+    await t.runAsync(() => s.set('update', days(45)));
+    await t.pumpAndSettle();
+    await tap(t, find.text('Not now'));
+    expect((s.updateDue, native.links.length), (false, 1));
+    await t.runAsync(() async {
+      await s.set('update', days(45));
+      await s.set('updateRemind', '0');
+      expect(s.updateDue, isFalse, reason: 'switched off');
+      await s.set('updateRemind', '1');
+      await s.set('update', '1.0.0:${now.subtract(const Duration(days: 45)).millisecondsSinceEpoch}');
+      expect(s.updateDue, isTrue);
+      await s.startUpdateClock();
+      expect(s.updateDue, isFalse, reason: 'someone who just updated is not asked at once');
+    });
+    await end(t);
+  });
+
+  test('the version in the app is the one in pubspec.yaml', () {
+    expect(File('pubspec.yaml').readAsStringSync(), contains('\nversion: $appVersion+'));
   });
 
   testWidgets('budget alert comes once at 80% and once at 100%', (t) async {

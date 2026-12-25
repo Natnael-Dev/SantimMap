@@ -21,7 +21,10 @@ Future<void> sendDaily(Store s) async {
   await s.sync();
   if (!s.daily || !s.onboarded) return;
   final (title, text) = dailyWords(s);
-  await s.native.notify(title, text, kind: 'daily');
+  // Said once a month here; Home keeps showing it until the person answers.
+  final due = s.updateDue && s.updateTold != s.updateMark;
+  if (due) await s.set('updateTold', s.updateMark);
+  await s.native.notify(title, due ? '$text\n${s.t('updateDue')}' : text, kind: 'daily');
 }
 
 /// Says once per month and limit when 80% and then all of the limit is used.

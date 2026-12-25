@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/backup.dart';
 import '../../core/sms_parser.dart';
 import '../../core/store.dart';
+import '../../core/version.dart';
 import '../kit.dart';
 import 'banks.dart';
 import 'categories.dart';
@@ -209,11 +210,12 @@ class SettingsPage extends StatelessWidget {
             Text(s.t('private')),
             const SizedBox(height: 8),
             Text(s.t('about'), style: TextStyle(color: l.soft, fontSize: 14)),
+            Item(Icons.system_update_rounded, s.t('updateCheck'), value: appVersion, onTap: s.checkUpdate),
+            flip(Icons.event_repeat_rounded, s.t('updateRemind'), 'updateRemind', s.updateRemind),
             Item(
               Icons.description_rounded,
               s.t('licences'),
-              value: '1.1.0',
-              onTap: () => showLicensePage(context: c, applicationName: 'SantimMap', applicationVersion: '1.1.0'),
+              onTap: () => showLicensePage(context: c, applicationName: 'SantimMap', applicationVersion: appVersion),
             ),
           ],
         ),

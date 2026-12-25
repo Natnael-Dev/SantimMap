@@ -8,6 +8,7 @@ import 'calendar.dart';
 import 'ledger.dart';
 import 'native.dart';
 import 'sms_parser.dart';
+import 'version.dart';
 
 /// Sums for one stretch of time. Moves between a person's own accounts are
 /// neither income nor spending.
@@ -100,6 +101,29 @@ class Store extends ChangeNotifier {
   bool shows(String part) => _kv['home_$part'] != '0';
   bool get askedNotify => _kv['askedNotify'] == '1';
   String get alerted => _kv['alerted'] ?? '';
+
+  /// The app cannot see new versions, so it asks the person to look once a month.
+  bool get updateRemind => _kv['updateRemind'] != '0';
+  bool get updateDue {
+    final last = int.tryParse((_kv['update'] ?? '').split(':').last);
+    // A clock that was set back must not hide the reminder for years.
+    return updateRemind && last != null && now().difference(DateTime.fromMillisecondsSinceEpoch(last)).abs() >= const Duration(days: 30);
+  }
+
+  String get updateMark => _kv['update'] ?? '';
+  String get updateTold => _kv['updateTold'] ?? '';
+
+  /// Starts the month again: after a look, after "Not now" and after an update.
+  Future<void> updateSeen() => set('update', '$appVersion:${now().millisecondsSinceEpoch}');
+  Future<void> startUpdateClock() async {
+    if (!(_kv['update'] ?? '').startsWith('$appVersion:')) await updateSeen();
+  }
+
+  Future<void> checkUpdate() async {
+    await updateSeen();
+    await native.openLink(updatePage(am: am));
+  }
+
   Set<String> get _off => {...(jsonDecode(_kv['off'] ?? '[]') as List).cast<String>()};
   bool bankOn(Bank b) => !_off.contains('b:${b.name}');
   bool accountOn(Account a) => !_off.contains('a:${a.id}') && (a.bank == null || bankOn(a.bank!));

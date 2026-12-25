@@ -108,6 +108,18 @@ class _HomePageState extends State<HomePage> {
             ),
           if (s.useSms && !s.smsAllowed && !s.syncing) _Notice(Icons.sms_failed_rounded, s.t('smsOff'), () => turnOnSms(c)),
           if (s.syncFailed) _Notice(Icons.refresh_rounded, s.t('syncFailed'), s.sync),
+          if (s.updateDue)
+            Paper(
+              title: s.t('updateDue'),
+              children: [
+                Text(s.t('updateHelp'), style: const TextStyle(height: 1.45)),
+                const SizedBox(height: 12),
+                Big(s.t('updateLook'), s.checkUpdate),
+                Center(
+                  child: TextButton(onPressed: s.updateSeen, child: Text(s.t('notNow'))),
+                ),
+              ],
+            ),
           if (s.shows('spend'))
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
