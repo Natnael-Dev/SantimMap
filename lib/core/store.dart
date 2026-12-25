@@ -232,6 +232,12 @@ class Store extends ChangeNotifier {
     await load();
   }
 
+  /// The person's own reading of a message wins over the app's.
+  Future<void> correct(Tx t, {required bool isIn, required int total}) async {
+    await ledger.edit(t.id, {'is_in': isIn ? 1 : 0, 'amount': total, 'fee': 0, 'checked': 1, 'cat': t.isIn == isIn ? t.cat : null});
+    await load();
+  }
+
   Future<void> settle(Issue i, {bool? isIn, int? amount}) async {
     await ledger.settleIssue(i, isIn: isIn, amount: amount);
     await load();
