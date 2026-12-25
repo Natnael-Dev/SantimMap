@@ -1,6 +1,6 @@
 # SantimMap
 
-A private, simple money app for Ethiopia. It reads payment messages from CBE, Telebirr and Awash on the phone and turns them into receipts, balances and a monthly budget. It has no internet permission and no account.
+A private, simple money app for Ethiopia. It reads payment messages from 32 Ethiopian banks and wallets ([list](docs/BANKS.md)) on the phone and turns them into receipts, balances and a monthly budget. It has no internet permission and no account.
 
 In development; not released. Android 8.0 or later.
 
