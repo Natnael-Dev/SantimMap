@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 (unreleased)
+## 1.1.0 (25 December 2026)
 
 - 32 banks and wallets, up from 3, with their logos.
 - The card says in words what came in and went out. The balance moved to the Accounts page.

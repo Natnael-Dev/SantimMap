@@ -59,7 +59,13 @@ More in [Privacy and security](docs/PRIVACY.md).
 
 ## Install
 
-There is no download yet. For now, build it from the source.
+1. Open the [latest release](https://github.com/Natnael-Dev/SantimMap/releases/latest) on your phone and download the file that ends in `arm64.apk`. If your phone says it is not compatible, take `arm32.apk`.
+2. Open the file. Android asks you to allow installs from your browser: allow it for this once.
+3. Open SantimMap and tap **Read my bank messages**. On Android 15 or later you may first need to open the phone's settings for SantimMap, tap the three dots and choose **Allow restricted settings**.
+
+**Updates.** The app has no internet permission, so it cannot tell you about a new version. Install a new version over the old one and your data stays. To hear about updates, add `https://github.com/Natnael-Dev/SantimMap` to [Obtainium](https://github.com/ImranR98/Obtainium), or choose Watch, Custom, Releases on this page.
+
+### Build it yourself
 
 You need [Flutter](https://docs.flutter.dev/get-started/install) 3.38.10, Android SDK 36 and JDK 17 or 21.
 
