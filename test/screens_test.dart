@@ -365,6 +365,22 @@ void main() {
     await end(t);
   });
 
+  testWidgets('a message stored late is still found', (t) async {
+    await t.runAsync(() async {
+      final n = FakeNative()..allowed = true;
+      final st = await openStore(n);
+      await st.set('sms', '1');
+      final found = <Tx>[];
+      final job = st.syncAfterSms(found: (x) async => found.addAll(x), waits: [0, 300, 300]);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(found, isEmpty);
+      n.inbox = [RawSms('CBE', cbeTransfer, ms(25, 14, 10))];
+      await job;
+      expect(found.map((x) => x.total), [15061], reason: 'found once, reported once');
+      st.dispose();
+    });
+  });
+
   testWidgets('a message dated in the future does not hide later payments', (t) async {
     await t.runAsync(() async {
       final n = FakeNative()

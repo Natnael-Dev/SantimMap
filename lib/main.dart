@@ -30,9 +30,7 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['Fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
   final store = await _open();
-  store.native.onSms(() async {
-    await store.sync();
-  });
+  store.native.onSms(store.syncAfterSms);
   runApp(SantimMapApp(store));
 }
 
@@ -43,23 +41,20 @@ Future<void> backgroundSync() async {
   const native = Native();
   try {
     final s = await _open();
-    final before = {for (final t in s.txs) t.id};
-    await s.sync();
-    final fresh = [
-      for (final t in s.txs)
-        if (t.sms && !before.contains(t.id)) t,
-    ];
-    if (s.notifications && fresh.isNotEmpty) {
-      final t = fresh.first;
-      await native.notify(
-        '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney || s.lock ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
-        s.lock
-            ? ''
-            : fresh.length > 1
-            ? '+${fresh.length - 1}'
-            : s.title(t),
-      );
-    }
+    await s.syncAfterSms(
+      found: (fresh) async {
+        if (!s.notifications) return;
+        final t = fresh.first;
+        await native.notify(
+          '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney || s.lock ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
+          s.lock
+              ? ''
+              : fresh.length > 1
+              ? '+${fresh.length - 1}'
+              : s.title(t),
+        );
+      },
+    );
   } finally {
     await native.backgroundDone();
   }

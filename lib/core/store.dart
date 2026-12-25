@@ -189,6 +189,21 @@ class Store extends ChangeNotifier {
   /// payment that came while the app was closed is never lost.
   Future<void> sync({bool all = false}) => _sync ??= _doSync(all).whenComplete(() => _sync = null);
 
+  /// Android can announce a message before it is in the inbox, by many seconds on
+  /// a slow phone. So look again a little later. [found] gets the new payments.
+  Future<void> syncAfterSms({Future<void> Function(List<Tx>)? found, List<int> waits = const [0, 5000, 10000]}) async {
+    final seen = {for (final t in txs) t.id};
+    for (final w in waits) {
+      await Future<void>.delayed(Duration(milliseconds: w));
+      await sync();
+      final fresh = [
+        for (final t in txs)
+          if (t.sms && seen.add(t.id)) t,
+      ];
+      if (fresh.isNotEmpty) await found?.call(fresh);
+    }
+  }
+
   Future<void> _doSync(bool all) async {
     smsAllowed = await native.canReadSms();
     if (!smsAllowed || !useSms) return notifyListeners();
