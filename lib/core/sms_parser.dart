@@ -202,16 +202,6 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     if (tail != null && tail.length >= 8 && tail.contains(RegExp(r'\d'))) ref = tail;
   }
 
-  String? tail(String? acc) {
-    final d = acc?.replaceAll(RegExp(r'[^\d*xX]'), '') ?? '';
-    final end = RegExp(r'\d+$').firstMatch(d)?[0] ?? '';
-    return end.length < 3 ? null : end.substring(end.length > 4 ? end.length - 4 : 0);
-  }
-
-  final own = isIn
-      ? _re(r'\byour account (\S*\d)').firstMatch(t) ?? _re(r'\bto (?:your )?account (\S*\d)').firstMatch(t) ?? _re(r'\baccount (\S*\d) (?:has been|was|is) ').firstMatch(t)
-      : _re(r'\bfrom (?:your )?account (\S*\d)').firstMatch(t) ?? _re(r'\byour account (\S*\d)').firstMatch(t) ?? _re(r'\baccount (\S*\d) (?:has been|was|is) ').firstMatch(t);
-
   String? party, category;
   final pack = _re(r'\bfor package (.+?) purchase made for ').firstMatch(t);
   if (pack != null) {
@@ -240,7 +230,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     party: party,
     ref: ref,
     link: link,
-    account: tail(own?[1]),
+    account: ownAccount(t, isIn: isIn),
     category: category,
     warning: warning,
     known: _known[bank]!.hasMatch(t),
@@ -268,4 +258,15 @@ DateTime? _when(String t, DateTime received) {
   if (d == null) return null;
   final gap = received.difference(d);
   return gap.inHours > 72 || gap.inHours < -2 ? null : d;
+}
+
+/// The last digits of the person's own account, when the message names it.
+String? ownAccount(String t, {required bool isIn}) {
+  final own =
+      _re(isIn ? r'\bto (?:your )?account (\S*\d)' : r'\bfrom (?:your )?account (\S*\d)').firstMatch(t) ??
+      _re(r'\byour account (\S*\d)').firstMatch(t) ??
+      _re(r'\baccount (\S*\d) (?:has been|was|is) ').firstMatch(t);
+  final d = own?[1]!.replaceAll(RegExp(r'[^\d*xX]'), '') ?? '';
+  final end = RegExp(r'\d+$').firstMatch(d)?[0] ?? '';
+  return end.length < 3 ? null : end.substring(end.length > 4 ? end.length - 4 : 0);
 }

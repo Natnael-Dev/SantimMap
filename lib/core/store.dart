@@ -14,7 +14,15 @@ import 'sms_parser.dart';
 class Sums {
   Sums(Iterable<Tx> list) {
     for (final t in list) {
-      if (t.isTransfer) continue;
+      if (t.isTransfer) {
+        // The money stays yours, but the bank's charge for moving it is spent.
+        if (!t.isIn && t.fee > 0) {
+          spent += t.fee;
+          fees += t.fee;
+          byCat.update('transfer', (v) => v + t.fee, ifAbsent: () => t.fee);
+        }
+        continue;
+      }
       if (t.isIn) {
         income += t.amount;
       } else {
@@ -59,7 +67,7 @@ class Store extends ChangeNotifier {
   List<Tx> toCheck = [];
   late Period period;
   late Sums month;
-  bool smsAllowed = false, syncing = false;
+  bool smsAllowed = false, syncing = false, syncFailed = false;
   Future<void> Function()? undo;
   Timer? _undoTimer;
 
@@ -185,6 +193,7 @@ class Store extends ChangeNotifier {
     smsAllowed = await native.canReadSms();
     if (!smsAllowed || !useSms) return notifyListeners();
     syncing = true;
+    syncFailed = false;
     notifyListeners();
     try {
       final cursor = int.tryParse(_kv['cursor'] ?? '');
@@ -197,6 +206,9 @@ class Store extends ChangeNotifier {
       final got = await native.readInbox([for (final b in Bank.values) ...b.senders.map(normalSender), ...extra.keys], since);
       await ledger.ingest(got, extraSenders: extra);
       if (got.isNotEmpty) await ledger.put('cursor', '${got.map((m) => m.at).fold(cursor ?? 0, max)}');
+    } catch (_) {
+      // The cursor has not moved, so the next try reads the same messages.
+      syncFailed = true;
     } finally {
       syncing = false;
       await load();

@@ -52,8 +52,12 @@ Future<void> backgroundSync() async {
     if (s.notifications && fresh.isNotEmpty) {
       final t = fresh.first;
       await native.notify(
-        '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
-        fresh.length > 1 ? '+${fresh.length - 1}' : s.title(t),
+        '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney || s.lock ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
+        s.lock
+            ? ''
+            : fresh.length > 1
+            ? '+${fresh.length - 1}'
+            : s.title(t),
       );
     }
   } finally {

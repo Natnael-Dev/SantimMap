@@ -169,21 +169,22 @@ class Ledger {
                 continue;
               }
             }
+            final (acc, sure) = await _account(t, bank, p.account);
             await t.insert('txs', {
-              'account_id': await _account(t, bank, p.account),
+              'account_id': acc,
               'bank': bank.name,
               'at': (p.at ?? at).millisecondsSinceEpoch,
               'seq': m.at,
               'is_in': p.isIn ? 1 : 0,
               'amount': p.amount,
               'fee': p.isIn ? 0 : p.fee,
-              'balance': p.balance,
+              'balance': sure ? p.balance : null,
               'party': p.party,
               'ref': p.ref,
               'link': p.link,
               'body': m.body.trim(),
               'cat': (p.party == null || p.isIn ? null : rules[partyKey(p.party!)]) ?? p.category,
-              'warning': p.warning,
+              'warning': sure ? p.warning : 'balance',
               'known': p.known ? 1 : 0,
               'sms_key': key,
             });
@@ -204,22 +205,21 @@ class Ledger {
     'balance': balance,
   }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
-  /// Finds the account a message belongs to. Banks that never name the account
-  /// share one record until a message gives its last digits.
-  Future<int> _account(DatabaseExecutor t, Bank b, String? digits) async {
+  /// Finds the account a message belongs to. A bank that never names the account
+  /// has one record until a message gives its last digits. The second value is
+  /// false when there are several accounts and the message names none: its
+  /// balance must then not be used, or money would be counted twice.
+  Future<(int, bool)> _account(DatabaseExecutor t, Bank b, String? digits) async {
     final all = await t.query('accounts', where: 'bank = ?', whereArgs: [b.name], orderBy: 'id');
-    if (digits == null) {
-      if (all.length == 1) return all.first['id'] as int;
-      final blank = all.where((a) => a['digits'] == '').firstOrNull;
-      return blank?['id'] as int? ?? await t.insert('accounts', {'bank': b.name});
-    }
+    if (all.isEmpty) return (await t.insert('accounts', {'bank': b.name, 'digits': digits ?? ''}), true);
+    if (digits == null) return (all.first['id'] as int, all.length == 1);
     final hit = all.where((a) => a['digits'] == digits).firstOrNull;
-    if (hit != null) return hit['id'] as int;
+    if (hit != null) return (hit['id'] as int, true);
     if (all.length == 1 && all.first['digits'] == '') {
       await t.update('accounts', {'digits': digits}, where: 'id = ?', whereArgs: [all.first['id']]);
-      return all.first['id'] as int;
+      return (all.first['id'] as int, true);
     }
-    return t.insert('accounts', {'bank': b.name, 'digits': digits});
+    return (await t.insert('accounts', {'bank': b.name, 'digits': digits}), true);
   }
 
   Future<List<Account>> accounts() async => [for (final r in await db.query('accounts', orderBy: 'bank IS NULL, id')) Account(r)];
@@ -250,14 +250,15 @@ class Ledger {
     final n = await t.update('issues', {'done': 1}, where: 'id = ? AND done = 0', whereArgs: [i.id]);
     if (n == 0 || isIn == null || amount == null) return;
     final key = (await t.query('issues', columns: ['sms_key'], where: 'id = ?', whereArgs: [i.id])).first['sms_key'];
+    final (acc, sure) = await _account(t, i.bank, ownAccount(i.body, isIn: isIn));
     await t.insert('txs', {
-      'account_id': await _account(t, i.bank, null),
+      'account_id': acc,
       'bank': i.bank.name,
       'at': i.at.millisecondsSinceEpoch,
       'seq': i.at.millisecondsSinceEpoch,
       'is_in': isIn ? 1 : 0,
       'amount': amount,
-      'balance': i.balance,
+      'balance': sure ? i.balance : null,
       'body': i.body,
       'checked': 1,
       'sms_key': key,

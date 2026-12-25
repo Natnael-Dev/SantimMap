@@ -95,7 +95,7 @@ class SettingsPage extends StatelessWidget {
                 if (c.mounted) say(c, s.t('done'));
               }),
             ],
-            row(Icons.sms_outlined, s.t('Banks'), () => go(c, const BanksPage())),
+            row(Icons.sms_outlined, s.t('senders'), () => go(c, const BanksPage())),
           ],
         ),
         Paper(

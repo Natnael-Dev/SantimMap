@@ -325,7 +325,7 @@ void main() {
     expect(s.month.spent, spent + 5000);
     final pair = s.pairs.single;
     await t.runAsync(() => s.joinPair(pair));
-    expect(s.month.spent, spent + 5000 - pair.from.total, reason: 'own transfers are not spending');
+    expect(s.month.spent, spent + 5000 - pair.from.amount, reason: 'own transfers are not spending, but their charge is');
     expect(s.month.income, 2450000);
     await t.runAsync(() => s.fillGap(s.gaps.single));
     expect(s.gaps, isEmpty);
@@ -358,6 +358,8 @@ void main() {
     await tap(t, find.text('All my money'));
     await shot(t, '13-accounts');
     await tap(t, find.byTooltip('Back'));
+    await t.drag(find.byType(ListView).first, const Offset(0, 900));
+    await settle(t);
     await tap(t, find.byTooltip('Settings'));
     await shot(t, '14-settings');
     await end(t);

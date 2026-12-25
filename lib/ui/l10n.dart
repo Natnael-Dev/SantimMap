@@ -85,6 +85,8 @@ const _s = <String, (String, String)>{
   'turnOn': ('Turn on', 'አብራ'),
   'denied': ('Android blocked this. Allow SMS for SantimMap in the phone settings.', 'አንድሮይድ ከልክሏል። በስልኩ ቅንብሮች ውስጥ ኤስኤምኤስ ይፍቀዱ።'),
   'openSettings': ('Open phone settings', 'የስልክ ቅንብሮችን ክፈት'),
+  'syncFailed': ('Could not read messages. Try again', 'መልእክቶችን ማንበብ አልተቻለም። እንደገና ይሞክሩ'),
+  'senders': ('Bank sender names', 'የባንክ ላኪ ስሞች'),
   'reading': ('Reading messages', 'መልእክቶች እየተነበቡ ነው'),
   'Accounts': ('Accounts', 'ሂሳቦች'),
   'cashHave': ('Cash you have now', 'አሁን ያለዎት ጥሬ ገንዘብ'),

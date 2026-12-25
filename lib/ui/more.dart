@@ -65,7 +65,7 @@ class _SortPageState extends State<SortPage> {
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c), x = s.unsorted.firstOrNull;
-    if (x == null)
+    if (x == null) {
       return SubPage(
         title: s.t('allSorted'),
         bottom: Big(s.t('done'), () => Navigator.pop(c), onGround: true),
@@ -73,6 +73,7 @@ class _SortPageState extends State<SortPage> {
           Paper(title: s.t('Where'), children: [FlowBars(s.month)]),
         ],
       );
+    }
     return SubPage(
       title: '${s.unsorted.length} ${s.t('toSort')}',
       children: [

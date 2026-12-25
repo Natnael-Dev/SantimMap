@@ -97,6 +97,18 @@ void main() {
     expect(await l.issues(), isEmpty);
   });
 
+  test('two accounts at one bank keep their own balances', () async {
+    String of(String acc, String bal) => cbeOut('10.00', bal).replaceFirst('0001', acc);
+    await l.ingest([
+      RawSms('CBE', of('0001', '100.00'), t0),
+      RawSms('CBE', of('0007', '900.00'), t0 + 60000),
+      RawSms('CBE', 'You have paid ETB 5.00 to Example Shop. Your balance is ETB 95.00.', t0 + 120000),
+    ]);
+    expect((await l.accounts()).where((a) => a.bank != null).map((a) => a.digits), ['0001', '0007']);
+    final unnamed = (await l.txs()).firstWhere((x) => x.amount == 500);
+    expect((unnamed.balance, unnamed.warning), (null, 'balance'));
+  });
+
   test('sorting rules apply to old and new payments', () async {
     await l.ingest([mine[2]]);
     await l.learn('example person TWO', 'family');

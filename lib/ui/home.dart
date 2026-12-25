@@ -137,6 +137,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           if (s.useSms && !s.smsAllowed && !s.syncing) _Strip(Icons.sms_failed_outlined, s.t('smsOff'), () => turnOnSms(c)),
+          if (s.syncFailed) _Strip(Icons.refresh, s.t('syncFailed'), s.sync),
           if (sorting > 0) _Strip(Icons.label_outline, '$sorting ${s.t('toSort')}', () => go(c, const SortPage())),
           if (s.attention > 0) _Strip(Icons.fact_check_outlined, '${s.attention} ${s.t('toCheck')}', () => go(c, const CheckPage())),
           Paper(
