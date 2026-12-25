@@ -171,6 +171,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        // Without this Android draws a green frame around the app after a key press.
+        findViewById<android.view.View>(FLUTTER_VIEW_ID)?.defaultFocusHighlightEnabled = false
         // Hidden from the recent-apps screen until the app has read its lock setting.
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
