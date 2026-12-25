@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
-import '../core/calendar.dart';
-import '../core/ledger.dart';
-import '../core/money.dart';
-import '../core/store.dart';
-import 'kit.dart';
-import 'more.dart';
-import 'tx_sheet.dart';
+import '../../core/calendar.dart';
+import '../../core/ledger.dart';
+import '../../core/money.dart';
+import '../../core/store.dart';
+import '../kit.dart';
+import '../tx_sheet.dart';
+import 'sort.dart';
+import 'check.dart';
 
 class ActivityPage extends StatefulWidget {
   const ActivityPage({super.key, this.cat, required this.onClearCat});

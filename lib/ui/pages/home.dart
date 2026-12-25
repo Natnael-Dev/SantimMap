@@ -2,15 +2,18 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../core/calendar.dart';
-import '../core/ledger.dart';
-import '../core/money.dart';
-import '../core/store.dart';
-import 'bank_card.dart';
-import 'kit.dart';
-import 'more.dart';
+import '../../core/calendar.dart';
+import '../../core/ledger.dart';
+import '../../core/money.dart';
+import '../../core/store.dart';
+import '../bank_card.dart';
+import '../kit.dart';
 import 'settings.dart';
-import 'tx_sheet.dart';
+import '../tx_sheet.dart';
+import 'accounts.dart';
+import 'where.dart';
+import 'people.dart';
+import 'banks.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key, required this.onBudget});

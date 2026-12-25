@@ -1,0 +1,25 @@
+name: A bank message is not read, or read wrong
+description: The app missed a message or got the amount, direction or balance wrong.
+body:
+  - type: markdown
+    attributes:
+      value: "**Do not paste a real message.** Change every name, number, amount, date and link first. Keep the wording and spacing exact."
+  - type: input
+    id: sender
+    attributes: { label: Sender name, description: Exactly as your phone shows it }
+    validations: { required: true }
+  - type: textarea
+    id: message
+    attributes: { label: The changed message, render: text }
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes: { label: "What should the app show, and what does it show?" }
+    validations: { required: true }
+  - type: checkboxes
+    id: safe
+    attributes:
+      label: Privacy
+      options:
+        - label: I replaced every name, number, amount, date and link.
+          required: true

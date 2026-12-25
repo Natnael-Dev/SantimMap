@@ -13,6 +13,7 @@ import 'package:santimmap/core/native.dart';
 import 'package:santimmap/core/sms_parser.dart';
 import 'package:santimmap/core/store.dart';
 import 'package:santimmap/main.dart';
+import 'package:santimmap/ui/shell.dart';
 import 'package:santimmap/ui/bank_card.dart';
 import 'package:santimmap/ui/kit.dart';
 import 'package:santimmap/ui/notices.dart';

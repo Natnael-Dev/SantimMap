@@ -2,9 +2,9 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../core/calendar.dart';
-import '../core/money.dart';
-import 'kit.dart';
+import '../../core/calendar.dart';
+import '../../core/money.dart';
+import '../kit.dart';
 
 class BudgetPage extends StatefulWidget {
   const BudgetPage({super.key, required this.onCat});

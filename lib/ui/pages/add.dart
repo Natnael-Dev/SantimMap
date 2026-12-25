@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../core/money.dart';
-import 'kit.dart';
+import '../../core/money.dart';
+import '../kit.dart';
 
 class AddPage extends StatefulWidget {
   const AddPage({super.key, required this.onDone});

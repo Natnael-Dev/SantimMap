@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../core/store.dart';
-import 'kit.dart';
-import 'settings.dart';
+import '../../core/store.dart';
+import '../kit.dart';
+import 'banks.dart';
 
 class Onboarding extends StatefulWidget {
   const Onboarding({super.key});
