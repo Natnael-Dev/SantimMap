@@ -82,7 +82,8 @@ To build a release, sign it with your own key, as [Flutter's guide](https://docs
 | [Security](SECURITY.md) | How to report a problem in private |
 | [Changelog](CHANGELOG.md) | What changed |
 
-## Licence and thanks
+## Licence
 
+[MIT](LICENSE.md).
 
 Bank names and logos belong to their banks and are not covered by the licence. SantimMap is not connected to any bank. See [NOTICE.md](NOTICE.md).
