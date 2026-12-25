@@ -13,6 +13,7 @@ lib/
     calendar.dart       weeks, months and the Ethiopian calendar
     backup.dart         the encrypted backup file
     native.dart         calls to the Kotlin side
+    version.dart        this version, and the page that checks for a newer one
   ui/
     kit.dart            colours, type and shared parts
     l10n.dart           every word, in English and Amharic
@@ -23,6 +24,7 @@ android/app/src/main/kotlin/app/santimmap/
   Daily.kt              the daily message at 18:00
   BalanceWidget.kt      today's in and out on the home screen
   Shared.kt, MainActivity.kt
+site/                   the web page that compares versions
 ```
 
 ## From a message to a payment
@@ -56,6 +58,12 @@ flowchart LR
 | Your corrections are kept apart from what was read | Reading again must not undo them |
 | No internet permission | The promise in [PRIVACY.md](PRIVACY.md) |
 | Message text is never logged | Same |
+
+## A new release
+
+1. Raise the version in `pubspec.yaml` and `lib/core/version.dart`, and add it to the changelog.
+2. Build and sign with the same key as before. A different key cannot update an installed app.
+3. Publish a GitHub release named `v1.2.3` with files that end in `-arm64.apk` and `-arm32.apk`. The version page reads those names.
 
 ## Known limits
 

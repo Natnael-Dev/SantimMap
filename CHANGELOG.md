@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 (unreleased)
+
+- Once a month the app asks if you want to look for a new version. Your browser does the checking; the app still has no internet permission.
+- "Check for a new version" in Settings, with a switch for the reminder.
+
 ## 1.1.0 (25 December 2026)
 
 - 32 banks and wallets, up from 3, with their logos.
