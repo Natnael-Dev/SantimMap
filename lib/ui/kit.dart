@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../core/calendar.dart';
 import '../core/ledger.dart';
 import '../core/money.dart';
+import '../core/sms_parser.dart';
 import '../core/store.dart';
 import 'l10n.dart';
 
@@ -413,6 +414,32 @@ class CatDot extends StatelessWidget {
   }
 }
 
+/// The bank's own app icon, so an account is known at a glance. Cash has a note.
+class BankLogo extends StatelessWidget {
+  const BankLogo(this.bank, {super.key, this.size = 42});
+  final Bank? bank;
+  final double size;
+  @override
+  Widget build(BuildContext c) {
+    final l = Look.of(c), b = bank;
+    return ExcludeSemantics(
+      child: Container(
+        width: size,
+        height: size,
+        clipBehavior: Clip.antiAlias,
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(size * .28),
+          border: Border.all(color: l.dark ? const Color(0x33FFFFFF) : const Color(0x1F17181C)),
+        ),
+        decoration: BoxDecoration(color: b == null ? const Color(0xFF14523A) : Colors.white, borderRadius: BorderRadius.circular(size * .28)),
+        child: b == null
+            ? Icon(Icons.payments_rounded, color: Colors.white, size: size * .56)
+            : Image.asset('assets/banks/${b.name}.png', fit: BoxFit.cover, filterQuality: FilterQuality.medium),
+      ),
+    );
+  }
+}
+
 class StampPicker extends StatelessWidget {
   const StampPicker({super.key, required this.isIn, required this.value, required this.onPick});
   final bool isIn;
@@ -433,9 +460,10 @@ class StampPicker extends StatelessWidget {
 
 /// A small rounded choice.
 class Pill extends StatelessWidget {
-  const Pill(this.text, {super.key, this.icon, this.dot, this.on = false, required this.onTap});
+  const Pill(this.text, {super.key, this.icon, this.lead, this.dot, this.on = false, required this.onTap});
   final String text;
   final IconData? icon;
+  final Widget? lead;
   final Color? dot;
   final bool on;
   final VoidCallback onTap;
@@ -455,10 +483,11 @@ class Pill extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 48),
             child: Padding(
-              padding: EdgeInsets.fromLTRB(icon == null ? 16 : 8, 6, 16, 6),
+              padding: EdgeInsets.fromLTRB(icon == null && lead == null ? 16 : 8, 6, 16, 6),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (lead != null) Padding(padding: const EdgeInsets.only(right: 8), child: lead),
                   if (icon != null) ...[
                     dot == null
                         ? Padding(
@@ -787,7 +816,7 @@ Future<T?> sheet<T>(BuildContext c, WidgetBuilder build) => showModalBottomSheet
 );
 
 /// Picks one of a few named things.
-Future<T?> choose<T>(BuildContext c, String title, Map<T, String> options, {T? value}) => sheet<T>(
+Future<T?> choose<T>(BuildContext c, String title, Map<T, String> options, {T? value, Widget Function(T)? lead}) => sheet<T>(
   c,
   (d) => ListView(
     shrinkWrap: true,
@@ -806,6 +835,7 @@ Future<T?> choose<T>(BuildContext c, String title, Map<T, String> options, {T? v
               constraints: const BoxConstraints(minHeight: 54),
               child: Row(
                 children: [
+                  if (lead != null) Padding(padding: const EdgeInsets.fromLTRB(0, 6, 14, 6), child: lead(e.key)),
                   Expanded(
                     child: Text(e.value, style: TextStyle(fontSize: 17, fontWeight: e.key == value ? FontWeight.w700 : FontWeight.w500)),
                   ),
@@ -840,22 +870,24 @@ Future<bool> confirmBox(BuildContext c, String title, String body, String yes) a
     false;
 
 /// Asks for one line of text. An empty answer is allowed; null means cancelled.
-Future<String?> askText(BuildContext c, String title, {String initial = '', bool number = false, String? help, String? other}) =>
-    showDialog<String>(context: c, builder: (_) => _Ask(title, initial, number, help, other));
+Future<String?> askText(BuildContext c, String title, {String initial = ''}) => showDialog<String>(context: c, builder: (_) => _Ask(title, initial, false, null, null));
 
 /// Asks for an amount in birr. Returns santim, -1 for the [other] button, or null.
 Future<int?> askAmount(BuildContext c, String title, {int? initial, String? help, String? other, bool zero = false}) async {
-  final r = await askText(c, title, initial: initial == null || initial == 0 && !zero ? '' : fmt(initial), number: true, help: help, other: other);
+  final r = await showDialog<String>(
+    context: c,
+    builder: (_) => _Ask(title, initial == null || initial == 0 && !zero ? '' : fmt(initial), true, help, other, zero: zero),
+  );
   if (r == null) return null;
   if (r == '\u0000') return -1;
   final v = parseSantim(r);
-  return v == null || (v == 0 && !zero) ? null : v;
+  return v;
 }
 
 class _Ask extends StatefulWidget {
-  const _Ask(this.title, this.initial, this.number, this.help, this.other);
+  const _Ask(this.title, this.initial, this.number, this.help, this.other, {this.zero = false});
   final String title, initial;
-  final bool number;
+  final bool number, zero;
   final String? help, other;
   @override
   State<_Ask> createState() => _AskState();
@@ -869,7 +901,12 @@ class _AskState extends State<_Ask> {
     super.dispose();
   }
 
-  bool get ok => !widget.number || parseSantim(ctl.text) != null;
+  bool get ok {
+    if (!widget.number) return true;
+    final v = parseSantim(ctl.text);
+    return v != null && (v > 0 || widget.zero);
+  }
+
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c);

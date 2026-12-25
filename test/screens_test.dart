@@ -249,6 +249,40 @@ void main() {
     await end(t);
   });
 
+  testWidgets('always works for a renamed person, and a shared reference can be corrected', (t) async {
+    await start(t);
+    final x = s.txs.firstWhere((x) => x.party == 'Example Landlord');
+    await t.runAsync(() async {
+      await s.rename(x, 'Abebe');
+      await s.always(s.txs.firstWhere((y) => y.id == x.id), 'home');
+      expect((await s.rules()).keys, containsAll(['abebe', 'example landlord']));
+      // Money out and money in between own accounts, with one reference.
+      native.inbox = [
+        for (final (n, w) in [(1, 'debited'), (2, 'credited')])
+          RawSms('Awash', 'Your account 1**000$n has been $w with ETB 10.00. Ref FTEXA0000077. Your balance is ETB 5$n.00.', ms(25, 13, n)),
+      ];
+      await s.sync();
+      final out = s.txs.firstWhere((y) => y.ref == 'FTEXA0000077' && !y.isIn);
+      await s.correct(out, isIn: true, total: 1000);
+      expect(s.txs.firstWhere((y) => y.id == out.id).isIn, isTrue);
+    });
+    await end(t);
+  });
+
+  testWidgets('an update that learns banks reads their older messages', (t) async {
+    await start(t);
+    native.inbox = [...month(), RawSms('BOA', 'Your account 1****0009 was debited with ETB 500.00. Available Balance: ETB 1,200.50.', ms(3, 9))];
+    await t.runAsync(() async {
+      await s.sync();
+      expect(s.txs.any((x) => s.account(x.accountId).bank == Bank.boa), isFalse, reason: 'older than the last read');
+      await s.set('reader', '1');
+      final n = s.txs.length;
+      await s.sync();
+      expect(s.txs.length, n + 1);
+    });
+    await end(t);
+  });
+
   testWidgets('add money out and money in', (t) async {
     await start(t);
     final before = s.balance;

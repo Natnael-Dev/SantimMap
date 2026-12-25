@@ -64,6 +64,33 @@ void main() {
     expect((await l.txs()).where((t) => t.amount == 1000).length, 2);
   });
 
+  test('an account shown with three digits and then four stays one account', () async {
+    await l.ingest([
+      RawSms('Dashen Bank', "ETB 10.00 has been debited from your account '5107****011'. Your current balance is ETB 90.00.", t0),
+      RawSms('Dashen Bank', "ETB 10.00 has been debited from your account '5107****0011'. Your current balance is ETB 80.00.", t0 + 9000),
+    ]);
+    expect((await l.accounts()).where((a) => a.bank != null).length, 1);
+    expect((await l.txs()).length, 2);
+  });
+
+  test('better reading rules read passed-over messages again and keep answers', () async {
+    final out = RawSms('CBE', cbeOut('50.00', '332.27'), t0);
+    await l.ingest([
+      out,
+      RawSms('CBE', 'A transfer of ETB 5.00 took place. Your balance is ETB 10.00', t0 + 1000),
+      RawSms('CBE', 'A transfer of ETB 6.00 took place. Your balance is ETB 10.00', t0 + 2000),
+    ]);
+    final [a, b] = await l.issues();
+    await l.settleIssue(a);
+    // As an older version stored it: a question about a message that is clear now.
+    await l.db.update('issues', {'body': cbeOut('7.00', '325.27')}, where: 'id = ?', whereArgs: [b.id]);
+    await l.edit((await l.txs()).single.id, {'cat': 'food'});
+    await l.readAgain();
+    await l.ingest([out]);
+    expect(await l.issues(), isEmpty);
+    expect((await l.txs()).map((t) => (t.amount, t.cat)).toSet(), {(5000, 'food'), (700, null)});
+  });
+
   test('a reference used with another amount is shown, not hidden', () async {
     await l.ingest([RawSms('127', telebirrPackage, t0), RawSms('127', telebirrPackage.replaceFirst('ETB 10.00', 'ETB 11.00'), t0 + 9000)]);
     expect((await l.txs()).length, 1);

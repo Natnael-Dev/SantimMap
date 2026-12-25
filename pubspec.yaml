@@ -24,6 +24,7 @@ flutter:
   uses-material-design: true
   assets:
     - LICENSE.md
+    - assets/banks/
     - assets/fonts/OFL.txt
   fonts:
     - family: Instrument

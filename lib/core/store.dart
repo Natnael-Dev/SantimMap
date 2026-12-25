@@ -47,6 +47,9 @@ class CustomCat {
 }
 
 const spendCats = ['home', 'food', 'family', 'shopping', 'phone', 'transport', 'health', 'other'];
+
+/// Goes up when the message reader learns new banks or wordings.
+const readerVersion = 2;
 const incomeCats = ['salary', 'business', 'gift', 'otherIn'];
 
 class Store extends ChangeNotifier {
@@ -115,7 +118,10 @@ class Store extends ChangeNotifier {
 
   int? get limit => int.tryParse(_kv['limit'] ?? '');
   Map<String, int> get caps => Map<String, int>.from(jsonDecode(_kv['caps'] ?? '{}') as Map);
-  Map<String, Bank> get extraSenders => (jsonDecode(_kv['senders'] ?? '{}') as Map<String, Object?>).map((k, v) => MapEntry(k, Bank.byName(v as String)!));
+  Map<String, Bank> get extraSenders => {
+    for (final e in (jsonDecode(_kv['senders'] ?? '{}') as Map<String, Object?>).entries)
+      if (Bank.byName(e.value as String?) case final Bank b) e.key: b,
+  };
   Set<String> get _dismissed => {...(jsonDecode(_kv['dismissed'] ?? '[]') as List).cast<String>()};
 
   int get balance => balances.values.fold(0, (a, b) => a + b);
@@ -259,7 +265,9 @@ class Store extends ChangeNotifier {
     syncFailed = false;
     notifyListeners();
     try {
-      final cursor = int.tryParse(_kv['cursor'] ?? '');
+      final newRules = _kv['reader'] != '$readerVersion';
+      if (newRules) await ledger.readAgain();
+      final cursor = newRules ? null : int.tryParse(_kv['cursor'] ?? '');
       // A message dated in the future (wrong phone clock) must not hide later ones.
       final today = now().millisecondsSinceEpoch;
       final since = all
@@ -275,6 +283,7 @@ class Store extends ChangeNotifier {
           if (bankOn(e.value)) e.key,
       ], since);
       await ledger.ingest(got, extraSenders: extra);
+      if (newRules) await ledger.put('reader', '$readerVersion');
       if (got.isNotEmpty) await ledger.put('cursor', '${min(today, got.map((m) => m.at).fold(cursor ?? 0, max))}');
     } catch (_) {
       // The cursor has not moved, so the next try reads the same messages.
@@ -343,6 +352,8 @@ class Store extends ChangeNotifier {
   Future<void> always(Tx t, String cat) async {
     await ledger.edit(t.id, {'cat': cat});
     await ledger.learn(t.party!, cat);
+    // The next message will carry the bank's name for them, not the person's own.
+    if (t.parsedParty != null) await ledger.learn(t.parsedParty!, cat);
     await load();
   }
 
@@ -366,7 +377,9 @@ class Store extends ChangeNotifier {
 
   /// The person's own reading of a message wins over the app's.
   Future<void> correct(Tx t, {required bool isIn, required int total}) async {
-    await ledger.edit(t.id, {'is_in': isIn ? 1 : 0, 'amount': total, 'fee': 0, 'checked': 1, 'cat': t.isIn == isIn ? t.cat : null});
+    // Both sides of an own transfer can carry one reference, once in each direction.
+    final taken = t.isIn != isIn && t.ref != null && (await ledger.txs()).any((x) => x.id != t.id && x.ref == t.ref && x.isIn == isIn);
+    await ledger.edit(t.id, {if (taken) 'ref': null, 'is_in': isIn ? 1 : 0, 'amount': total, 'fee': 0, 'checked': 1, 'cat': t.isIn == isIn ? t.cat : null});
     await load();
   }
 

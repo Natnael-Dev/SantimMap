@@ -124,7 +124,8 @@ void main() {
     expect(bankForSender('CBE'), Bank.cbe);
     expect(bankForSender('awash bank'), Bank.awash);
     expect(bankForSender('127'), Bank.telebirr);
-    for (final s in ['CBE-WIN', 'CBEBirr', '1270', 'mytelebirr', '+251900000127']) {
+    expect(bankForSender('CBEBirr'), Bank.cbeBirr);
+    for (final s in ['CBE-WIN', '1270', 'mytelebirr', '+251900000127']) {
       expect(bankForSender(s), isNull, reason: s);
     }
     expect(bankForSender('CBE Alerts', {'cbealerts': Bank.cbe}), Bank.cbe);

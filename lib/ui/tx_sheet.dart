@@ -21,7 +21,23 @@ class TxRow extends StatelessWidget {
           children: [
             Semantics(
               label: s.cat(x.cat),
-              child: CatDot(x.cat, isIn: x.isIn),
+              child: SizedBox.square(
+                dimension: 46,
+                child: Stack(
+                  children: [
+                    BankLogo(s.account(x.accountId).bank, size: 41),
+                    if (x.cat != null)
+                      Align(
+                        alignment: Alignment.bottomRight,
+                        child: Container(
+                          padding: const EdgeInsets.all(1.5),
+                          decoration: BoxDecoration(color: Look.of(c).solid, shape: BoxShape.circle),
+                          child: CatDot(x.cat, size: 20),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -99,7 +115,20 @@ class _TxSheetState extends State<TxSheet> {
             ],
           ),
           const Hair(),
-          Line(s.t('account'), s.accountName(acc)),
+          Line(
+            s.t('account'),
+            '',
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BankLogo(acc.bank, size: 26),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text('${s.accountName(acc)}${acc.bank == null || acc.digits.isEmpty ? '' : ' ${acc.digits}'}', style: figures(15, weight: FontWeight.w600)),
+                ),
+              ],
+            ),
+          ),
           if (x.fee > 0) ...[
             Line(s.t('amount'), m(x.amount)),
             if (split != null) ...[

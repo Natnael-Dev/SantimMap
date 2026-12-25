@@ -46,11 +46,17 @@ Future<void> backgroundSync() async {
     await s.syncAfterSms(
       found: (fresh) async {
         await budgetAlert(s);
-        if (!s.notifications) return;
-        final t = fresh.first;
+        // Reading older messages must not announce last month's payments.
+        final recent = DateTime.now().subtract(const Duration(days: 1)).millisecondsSinceEpoch;
+        final late = [
+          for (final t in fresh)
+            if (t.seq > recent) t,
+        ];
+        if (!s.notifications || late.isEmpty) return;
+        final t = late.first;
         await native.notify(
           '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney || !s.notifyAmounts ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
-          fresh.length > 1 ? '+${fresh.length - 1}' : s.title(t),
+          late.length > 1 ? '+${late.length - 1}' : s.title(t),
         );
       },
     );

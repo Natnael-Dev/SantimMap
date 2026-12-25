@@ -83,11 +83,15 @@ class _AddPageState extends State<AddPage> {
             children: [
               Pill(
                 '${s.accountName(acc)}${acc.bank != null && acc.digits.isNotEmpty ? ' ${acc.digits}' : ''}',
-                icon: Icons.account_balance_wallet_rounded,
+                lead: BankLogo(acc.bank, size: 32),
                 onTap: () async {
-                  final v = await choose(c, s.t('account'), {
-                    for (final a in s.accounts) a.id: '${s.accountName(a)}${a.bank != null && a.digits.isNotEmpty ? ' ${a.digits}' : ''}',
-                  }, value: acc.id);
+                  final v = await choose(
+                    c,
+                    s.t('account'),
+                    {for (final a in s.accounts) a.id: '${s.accountName(a)}${a.bank != null && a.digits.isNotEmpty ? ' ${a.digits}' : ''}'},
+                    value: acc.id,
+                    lead: (id) => BankLogo(s.account(id).bank, size: 38),
+                  );
                   if (v != null) setState(() => accountId = v);
                 },
               ),

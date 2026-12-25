@@ -315,6 +315,7 @@ class CheckPage extends StatelessWidget {
           Paper(
             key: ValueKey('i${i.id}'),
             title: '${i.bank.label}, ${s.day(i.at)} ${clock(i.at)}',
+            trailing: BankLogo(i.bank, size: 32),
             children: [
               Text(s.t('r_${i.reason}'), style: const TextStyle(fontWeight: FontWeight.w700)),
               quote(i.body),
@@ -340,6 +341,7 @@ class CheckPage extends StatelessWidget {
           Paper(
             key: ValueKey('t${t.id}'),
             title: '${acc(t)}, ${s.day(t.at)} ${clock(t.at)}',
+            trailing: BankLogo(s.account(t.accountId).bank, size: 32),
             children: [
               Text(s.t(t.warning == null ? 'newLayout' : 'w_${t.warning}'), style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
@@ -368,6 +370,7 @@ class CheckPage extends StatelessWidget {
           Paper(
             key: ValueKey('g${g.tx.id}'),
             title: '${acc(g.tx)}, ${s.day(g.tx.at)} ${clock(g.tx.at)}',
+            trailing: BankLogo(s.account(g.tx.accountId).bank, size: 32),
             children: [
               Text(s.t('gap'), style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),

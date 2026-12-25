@@ -213,13 +213,33 @@ class Ledger {
     final all = await t.query('accounts', where: 'bank = ?', whereArgs: [b.name], orderBy: 'id');
     if (all.isEmpty) return (await t.insert('accounts', {'bank': b.name, 'digits': digits ?? ''}), true);
     if (digits == null) return (all.first['id'] as int, all.length == 1);
-    final hit = all.where((a) => a['digits'] == digits).firstOrNull;
+    // One message may show the last three digits and the next the last four.
+    final hit =
+        all.where((a) => a['digits'] == digits).firstOrNull ??
+        all.where((a) => a['digits'] != '' && (digits.endsWith(a['digits'] as String) || (a['digits'] as String).endsWith(digits))).singleOrNull;
     if (hit != null) return (hit['id'] as int, true);
     if (all.length == 1 && all.first['digits'] == '') {
       await t.update('accounts', {'digits': digits}, where: 'id = ?', whereArgs: [all.first['id']]);
       return (all.first['id'] as int, true);
     }
     return (await t.insert('accounts', {'bank': b.name, 'digits': digits}), true);
+  }
+
+  /// The reading rules got better, so messages that were passed over may be read
+  /// again, and open questions the app can now answer itself become payments.
+  /// Payments and the person's own answers stay as they are.
+  Future<void> readAgain() async {
+    final clear = [
+      for (final i in await issues())
+        if (parseSms(i.bank, i.body, i.at) is! Unclear) i,
+    ];
+    await db.transaction((t) async {
+      for (final i in clear) {
+        await t.delete('issues', where: 'id = ?', whereArgs: [i.id]);
+      }
+      await t.delete('seen', where: 'sms_key NOT IN (SELECT sms_key FROM txs WHERE sms_key IS NOT NULL) AND sms_key NOT IN (SELECT sms_key FROM issues)');
+    });
+    await ingest([for (final i in clear) RawSms(i.bank.senders.first, i.body, i.at.millisecondsSinceEpoch)]);
   }
 
   Future<List<Account>> accounts() async => [for (final r in await db.query('accounts', orderBy: 'bank IS NULL, id')) Account(r)];

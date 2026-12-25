@@ -8,10 +8,43 @@ library;
 
 import 'money.dart';
 
+/// The names are stored in the ledger, so a bank may be added but never renamed.
+///
+/// Only the first three banks have been checked against real messages; see
+/// docs/BANKS.md.
 enum Bank {
   cbe('CBE', ['CBE']),
   telebirr('Telebirr', ['127', 'telebirr']),
-  awash('Awash', ['Awash Bank', 'AwashBank', 'Awash']);
+  awash('Awash', ['Awash Bank', 'AwashBank', 'Awash']),
+  boa('Abyssinia', ['BOA']),
+  dashen('Dashen', ['Dashen Bank', 'Dashen']),
+  cbeBirr('CBE Birr', ['CBE Birr']),
+  mpesa('M-PESA', ['MPESA', 'M-PESA']),
+  zemen('Zemen', ['Zemen Bank', 'Zemen']),
+  nib('Nib', ['NIB']),
+  hibret('Hibret', ['Hibret Bank', 'Hibret', 'Hibir Mobile']),
+  amhara('Amhara', ['Amhara Bank', 'Amhara']),
+  ahadu('Ahadu', ['Ahadu Bank', 'Ahadu']),
+  berhan('Berhan', ['Berhan Bank', 'Berhan']),
+  apollo('Apollo', ['Apollo']),
+  abay('Abay', ['Abay Bank', 'Abay']),
+  addis('Addis', ['Addis']),
+  bunna('Bunna', ['Bunna Bank', 'Bunna']),
+  coop('Coopbank', ['CBO', 'Coop', 'COOPayEBIRR']),
+  enat('Enat', ['Enat']),
+  gadaa('Gadaa', ['Gadaa']),
+  global('Global', ['Global']),
+  goh('Goh Betoch', ['Goh']),
+  hijra('Hijra', ['Hijra']),
+  lion('Anbesa', ['Lion']),
+  oromia('Oromia', ['Oromia Bank', 'Oromia', 'OIB']),
+  rammis('Rammis', ['Rammis']),
+  sidama('Sidama', ['Sidama']),
+  siinqee('Siinqee', ['Siinqee']),
+  tsedey('Tsedey', ['Tsedey Bank', 'Tsedey']),
+  tsehay('Tsehay', ['Tsehay']),
+  wegagen('Wegagen', ['Wegagen Bank', 'Wegagen']),
+  zamzam('ZamZam', ['Zamzam']);
 
   const Bank(this.label, this.senders);
   final String label;
@@ -85,31 +118,64 @@ class Payment extends SmsResult {
 }
 
 const _cur = r'(?:ETB|Birr|Br\.?)';
-const _money = '(?:$_cur\\s*($amountPattern)|($amountPattern)\\s*$_cur\\b)';
+const _money = '(?:(?:$_cur|ብር)\\s*-?\\s*($amountPattern)|($amountPattern)\\s*(?:$_cur\\b|ብር))';
 const _loose = '(?:$_cur\\s*)?($amountPattern)';
 
 RegExp _re(String s) => RegExp(s, caseSensitive: false);
 
+// Words up to the end of the sentence. A point inside an amount does not end it.
+const _run = r'(?:[^.።]|\.(?=\d))*?';
+const _you = r'(?<!\b(?:if|when|once|after|until|before) )\byou (?:have )?(?:successfully )?';
+
 final _out = [
-  _re(r'\byou have (?:successfully )?(?:transferred|paid|sent|withdrawn|bought|purchased|recharged)\b'),
-  _re(r'\b(?:has been|have been|was|is) (?:successfully )?debited\b'),
+  _re(r'\byou have (?:just |successfully )?(?:transfer+ed|paid|sent|withdrawn?|bought|purchased|recharged|donated)\b'),
+  _re('$_you(?:transfer+ed|paid|sent|withdrew|bought) (?=$_cur|\\d)'),
+  _re(r'(?<!\b(?:will|to|not) be )(?<!\bnot )\b(?:debited|withdrawn) (?:successfully )?(?=(?:with|by|for|from)\b|ETB|Birr)'),
+  _re(r'\b(?:has been|have been|was|is) (?:successfully )?(?:debited|withdrawn)\b'),
+  _re('\\b(?:debit(?: transaction)?|withdrawal|merchant payment|telebirr transfer) of (?=$_cur|\\d)'),
+  _re(r'\bwithdrawal(?: has been| was| is) made\b'),
+  _re('\\bmade from (?:your )?(?:account|a/?c)\\b'),
+  _re('\\brequest to withdraw (?=$_run\\bfrom your\\b.*?\\b(?:success|complet))'),
+  _re(r'ከፍለዋል|አስተላልፈዋል|ልከዋል|ገዝተዋል|ወጪ ተደርጓል|ወጪ ሆኗል'),
 ];
-final _in = [_re(r'\byou have (?:successfully )?received\b'), _re(r'\b(?:has been|have been|was|is) (?:successfully )?credited\b')];
-final _failed = _re(r'\b(?:failed|unsuccessful|declined|rejected|cancell?ed|insufficient|not (?:been )?(?:successful|completed|processed)|could not|unable to)\b');
-final _reversed = _re(r'\b(?:revers(?:ed|al)|refund(?:ed)?)\b');
-final _code = _re(r'\b(?:otp|one[- ]time (?:password|pin|code)|verification code|security code|activation code)\b');
+final _in = [
+  _re(r'\byou have (?:successfully )?received\b'),
+  _re('${_you}received (?=$_cur|\\d)'),
+  _re(r'(?<!\b(?:will|to|not) be )(?<!\bnot )\bcredited (?:successfully )?(?=(?:with|by|to your)\b)'),
+  _re(r'\b(?:has been|have been|was|is) (?:successfully )?credited\b'),
+  _re('\\b(?:credit|deposit) of (?=(?:$_cur|\\d)$_run\\bto your\\b)'),
+  _re(r'\bdeposit(?: has been| was| is) made\b'),
+  _re(r'\bmade to (?:your )?(?:account|a/?c)\b'),
+  _re(r'\b(?:has been|was|is) deposited (?:in)?to (?:your )?(?:account|a/?c)\b'),
+  _re(r'\binward (?:\w+ )?transfer\b'),
+  _re('(?<!\\byou )\\bhas (?:deposited|transferred|sent) (?=$_run\\bto your\\b)'),
+  _re(r'ተቀብለዋል|ገቢ ተደርጓል|ገቢ ተደርጎልዎታል|ገቢ ሆኗል'),
+];
+
+/// Cash given to an M-PESA agent goes into the person's own wallet.
+final _agent = _re(r'\byou have (?:successfully )?deposited\b');
+final _airtime = _re('\\breceived (?:your )?$_money (?:\\w+ ){0,2}(?:airtime|bonus|data)\\b');
+final _held = _re(r'\b(?:is|was|been) (?:locked|blocked|held)\b');
+final _loan = _re(r'\b(?:loan|overdraft)\b');
+final _failed = _re(r'\b(?:failed|unsuccessful|declined|rejected|cancell?ed|insufficient|not (?:been )?(?:successful|completed|processed)|could not|unable to)\b|አልተሳካም');
+final _reversed = _re(r'\b(?:revers(?:ed|al)|refund(?:ed)?)\b|ተመላሽ');
+final _code = _re(r'\b(?:otp|one[- ]time (?:password|pin|code)|verification code|secret code|security code|activation code)\b');
 final _moves = _re(r'debit|credit|transfer|paid|payment|received|withdraw|deposit|ተላል|ገቢ|ወጪ|ከፍለ|ተቀብለ');
-final _evidence = _re(r'balance|transaction (?:number|id)|\bref|receipt|ቀሪ|ሂሳብ');
+final _evidence = _re(r'balance|\bbal\b|(?:transaction|txn) (?:number|id)|\bref|receipt|ቀሪ|ሂሳብ|ሒሳብ');
 final _anyMoney = _re('$_money|$amountPattern\\s*ብር|ብር\\s*$amountPattern');
 
-final _charge = _re('(?:service )?(?:charge|fee|commission)s?\\s*(?:of|is|:)?\\s*$_loose');
+final _charge = _re('(?:service )?(?:charge|fee|commission)s?\\s*(?:\\([^)]*\\)\\s*)?(?:of|is|:)?\\s*$_loose');
 final _vat = _re('VAT\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:on the (?:service )?(?:charge|fee))?\\s*(?:of|is|:)?\\s*$_loose');
 final _recovery = _re('(?:disaster (?:risk )?recovery|EDRRF|DRRF)(?: fund)?\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:of|is|:)?\\s*$_loose');
 final _total = _re('\\btotal(?: amount)?\\s*(?:of|is|:)?\\s*$_loose');
-final _balance = _re('\\bbalance\\s*(?:is|of|:)?\\s*(-)?\\s*$_loose');
-final _dmy = _re(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})(?:,?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])m\b)?)?');
+final _balance = _re(
+  '(?<!\\b(?:loan|debt|savings?|outstanding|unpaid|credit|bonus|overdraft|airtime) (?:account )?)(?:\\b(?:balance|bal)\\b\\.?|(?<!የ)ቀሪ (?:ሂሳብዎ?|ሒሳብዎ?))'
+  '\\s*(?:in the account )?(?:now is|is now|now|is|was|of)?\\s*:?\\s*(-)?\\s*(?:$_cur\\s*)?(?:ብር\\s*)?(-)?\\s*($amountPattern)',
+);
+final _dmy = _re(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?:,?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])m\b)?)?');
+final _dMony = _re(r'\b(\d{1,2})[ -](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ -](\d{4}),?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])m\b)?');
 final _ymd = _re(r'\b(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?');
-final _ref = _re(r'\b(?:transaction (?:number|id|ref(?:erence)?)|ref(?:erence)?(?: (?:no|number))?)\.?\s*(?:is|:)?\s*([A-Z0-9]{6,})\b');
+final _ref = _re(r'\b(?:(?:transaction|txn) (?:number|id|ref(?:erence)?)|ref(?:erence)?(?: (?:no|number))?)\.?\s*(?:is|:)?\s*([A-Z0-9]{6,})\b');
 final _url = _re(r'https://[^\s<>"]+');
 
 // Layouts seen in real messages. See test/fixtures.dart.
@@ -129,7 +195,7 @@ final _known = {
 bool isReceiptHost(String host) {
   final h = host.toLowerCase();
   bool under(String d) => h == d || h.endsWith('.$d');
-  return under('awashbank.com') || under('cbe.com.et') || under('ethiotelecom.et');
+  return under('awashbank.com') || under('cbe.com.et') || under('ethiotelecom.et') || under('bankofabyssinia.com') || under('zemenbank.com');
 }
 
 int? _find(RegExp r, String t, [int group = 1]) {
@@ -142,41 +208,58 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   final hasMoney = _anyMoney.hasMatch(t);
 
   Match? first(List<RegExp> rs) => rs.map((r) => r.firstMatch(t)).nonNulls.firstOrNull;
-  final o = first(_out), i = first(_in);
+  if (_airtime.hasMatch(t)) return const Ignored('airtime');
+  final o = first(_out), i = first(_in) ?? (bank == Bank.mpesa ? _agent.firstMatch(t) : null);
 
   if (o == null && i == null) {
     if (_code.hasMatch(t)) return const Ignored('code');
+    if (_held.hasMatch(t)) return const Ignored('held');
     if (_failed.hasMatch(t)) return const Ignored('failed');
     if (hasMoney && _moves.hasMatch(t) && _evidence.hasMatch(t)) {
-      return Unclear('direction', balance: _find(_balance, t, 2));
+      return Unclear('direction', balance: _bal(t));
     }
     return const Ignored('info');
   }
 
-  final balMatch = _balance.firstMatch(t);
-  var balance = balMatch == null ? null : parseSantim(balMatch[2]!);
-  if (balance != null && balMatch![1] != null) balance = -balance;
+  final balance = _bal(t);
 
-  // Look for the amount only in the sentence that states the direction.
+  // Look for the amount only in the sentence that states the direction: first
+  // after the verb, then before it ("ETB 50 has been debited").
   final verb = o ?? i!;
-  final rest = t.substring(verb.end);
-  final stop = RegExp(r'(?<!\bBr)\.(?=\s|[A-Za-z]|$)').firstMatch(rest);
-  final sentence = stop == null ? rest : rest.substring(0, stop.start);
-  final am = _re(_money).firstMatch(sentence);
-  final amount = am == null ? null : parseSantim((am[1] ?? am[2])!);
+  var start = 0, end = t.length;
+  for (final m in _stop.allMatches(t)) {
+    if (m.end <= verb.start) start = m.end;
+    if (m.start >= verb.end) {
+      end = m.start;
+      break;
+    }
+  }
+  final sentence = t.substring(verb.end, end), lead = t.substring(start, verb.start);
+  final money = _re(_money), notAmount = _re(r'\b(?:charge|fee|VAT|balance|bal|commission|total)\b[^\d]*$');
+  var am = money.firstMatch(sentence);
+  if (am != null && notAmount.hasMatch(sentence.substring(0, am.start))) am = null;
+  final after = am != null;
+  if (am == null) {
+    for (final m in money.allMatches(lead)) {
+      if (!notAmount.hasMatch(lead.substring(0, m.start))) am = m;
+    }
+  }
+  var amount = am == null ? null : parseSantim((am[1] ?? am[2])!);
 
   if (o != null && i != null) return Unclear('direction', amount: amount, balance: balance);
   if (_reversed.hasMatch(t)) return Unclear('reversed', amount: amount, balance: balance);
   if (_failed.hasMatch(t)) return Unclear('failed', amount: amount, balance: balance);
-  if (amount == null || amount == 0 || _re(r'charge|fee|VAT|balance').hasMatch(sentence.substring(0, am!.start))) {
-    return Unclear('amount', balance: balance);
-  }
+  if (amount == null || amount == 0) return Unclear('amount', balance: balance);
+  if (i != null && _loan.hasMatch(t)) return Unclear('loan', amount: amount, balance: balance);
 
   final isIn = i != null;
   final charge = _find(_charge, t) ?? 0, vat = _find(_vat, t) ?? 0, recovery = _find(_recovery, t) ?? 0;
   var fee = charge + vat + recovery;
   String? warning;
   final stated = _find(_total, t);
+  if (!isIn && fee > 0 && fee < amount && (stated == null || stated == amount) && _re(r'\bincluding (?:the )?(?:s\.? ?charge|service charge|charge|fee)').hasMatch(t)) {
+    amount -= fee; // "debited with ETB 505.75 including S.charge ETB 5"
+  }
   if (stated != null && !isIn && stated != amount + fee) {
     // The bank's own total is what left the account.
     warning = 'total';
@@ -184,7 +267,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   }
   if (isIn && fee > 0) warning = 'fee';
   if (!isIn && fee == 0 && _re('(?:charge|fee|commission|VAT)\\b[^.]*?$_money').hasMatch(t)) warning = 'fee';
-  if (balMatch == null && _re(r'\bbalance\b').hasMatch(t)) warning ??= 'balance';
+  if (balance == null && _re(r'\bbalance\b').hasMatch(t)) warning ??= 'balance';
 
   String? link;
   for (final m in _url.allMatches(t)) {
@@ -198,7 +281,8 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   if (ref != null && !ref.contains(RegExp(r'\d'))) ref = null;
   if (ref == null && link != null) {
     // CBE and Awash give no reference in words, but each receipt link is unique.
-    final tail = Uri.parse(link).pathSegments.where((s) => s.isNotEmpty).lastOrNull;
+    final u = Uri.parse(link);
+    final tail = u.queryParameters['trx'] ?? u.pathSegments.where((s) => s.isNotEmpty && s != 'pdf').lastOrNull;
     if (tail != null && tail.length >= 8 && tail.contains(RegExp(r'\d'))) ref = tail;
   }
 
@@ -208,12 +292,17 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     party = pack[1];
     category = 'phone';
   } else {
-    final named = _re(isIn ? r'\bfrom (?:account )?\S*\d \(([^)]+)\)' : r'\bto (?:account )?\S*\d \(([^)]+)\)').firstMatch(sentence);
+    final words = after ? sentence : '$lead ${verb[0]} $sentence';
+    final named = _re(isIn ? r'\bfrom (?:account )?\S*\d \(([^)]+)\)' : r'\bto (?:account )?\S*\d \(([^)]+)\)').firstMatch(words);
+    // "Example Person has sent ETB 50 to your account"
+    final giver = !isIn || !_re('^has (?!been)').hasMatch(verb[0]!) ? null : _re(r'^(?:dear [^,]+, ?)?(.+?) ?$').firstMatch(lead);
     party =
         named?[1] ??
+        _re(r'\bpurchased from (.+?)(?= on \d| for plate|[,(]|$)').firstMatch(words)?[1] ??
+        giver?[1] ??
         _re(
-          '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!(?:your )?account\\b|other bank\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by |[,(]|\$)',
-        ).firstMatch(sentence.substring(am.end))?[1];
+          '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!(?:your )?(?:\\w+ )?(?:account|a/?c)\\b|other bank\\b|transaction\\b|pay\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by | to | ref\\b|[,(;]|\$)',
+        ).firstMatch(after ? sentence.substring(am!.end) : sentence)?[1];
   }
   party = party?.trim();
   if (party != null && (party.isEmpty || party.length > 80 || !party.contains(RegExp(r'[^\d\s*+]')))) party = null;
@@ -233,25 +322,38 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     account: ownAccount(t, isIn: isIn),
     category: category,
     warning: warning,
-    known: _known[bank]!.hasMatch(t),
+    known: _known[bank]?.hasMatch(t) ?? false,
   );
+}
+
+final _stop = RegExp(r'(?<!\b(?:Br|No|Ref|Mr|Mrs|Ms|Dr|A/C|Acc|S)|\dBr)\.(?=\s|[A-Za-z]|$)|[።\u1362]', caseSensitive: false);
+
+/// The balance of the account itself, never of a loan, a saving or a bonus.
+int? _bal(String t) {
+  final m = _balance.firstMatch(t), v = m == null ? null : parseSantim(m[3]!);
+  return v == null
+      ? null
+      : (m![1] ?? m[2]) == null
+      ? v
+      : -v;
 }
 
 /// The time written in the message, if it agrees with when the message came.
 DateTime? _when(String t, DateTime received) {
   int n(String? s) => s == null ? 0 : int.parse(s);
   DateTime? d;
-  final a = _dmy.firstMatch(t), b = _ymd.firstMatch(t);
+  final a = _dmy.firstMatch(t), b = _ymd.firstMatch(t), w = _dMony.firstMatch(t);
   DateTime? make(int y, int mo, int da, int h, int mi, int s) {
     final r = DateTime(y, mo, da, h, mi, s);
     return r.month == mo && r.day == da && h < 24 && mi < 60 ? r : null;
   }
 
+  int hour(Match m) => m[7] == null ? n(m[4]) : n(m[4]) % 12 + (m[7]!.toLowerCase() == 'p' ? 12 : 0);
   if (a != null) {
     if (a[4] == null) return null; // A date without a time adds nothing.
-    var h = n(a[4]);
-    if (a[7] != null) h = h % 12 + (a[7]!.toLowerCase() == 'p' ? 12 : 0);
-    d = make(n(a[3]), n(a[2]), n(a[1]), h, n(a[5]), n(a[6]));
+    d = make(n(a[3]) + (a[3]!.length == 2 ? 2000 : 0), n(a[2]), n(a[1]), hour(a), n(a[5]), n(a[6]));
+  } else if (w != null) {
+    d = make(n(w[3]), 'janfebmaraprmayjunjulaugsepoctnovdec'.indexOf(w[2]!.toLowerCase()) ~/ 3 + 1, n(w[1]), hour(w), n(w[5]), n(w[6]));
   } else if (b != null && b[4] != null) {
     d = make(n(b[1]), n(b[2]), n(b[3]), n(b[4]), n(b[5]), n(b[6]));
   }
@@ -262,10 +364,11 @@ DateTime? _when(String t, DateTime received) {
 
 /// The last digits of the person's own account, when the message names it.
 String? ownAccount(String t, {required bool isIn}) {
+  const acc = r'''(?:account|acct|acc|a/?c)\b\.?(?: ?(?:no|number|num)\b\.?)?\s*:?\s*[('"]?([\d*xX\\.-]*\d)''';
   final own =
-      _re(isIn ? r'\bto (?:your )?account (\S*\d)' : r'\bfrom (?:your )?account (\S*\d)').firstMatch(t) ??
-      _re(r'\byour account (\S*\d)').firstMatch(t) ??
-      _re(r'\baccount (\S*\d) (?:has been|was|is) ').firstMatch(t);
+      _re('\\b${isIn ? 'to' : 'from'} (?:your )?(?:bank )?$acc').firstMatch(t) ??
+      _re('\\byour (?:bank )?$acc').firstMatch(t) ??
+      _re('\\b$acc[)\'"]*,? (?:has been|was|is|(?:debit|credit)ed) ').firstMatch(t);
   final d = own?[1]!.replaceAll(RegExp(r'[^\d*xX]'), '') ?? '';
   final end = RegExp(r'\d+$').firstMatch(d)?[0] ?? '';
   return end.length < 3 ? null : end.substring(end.length > 4 ? end.length - 4 : 0);
