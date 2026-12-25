@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:santimmap/core/backup.dart';
 import 'package:santimmap/core/calendar.dart';
 import 'package:santimmap/core/ledger.dart';
+import 'package:santimmap/core/money.dart';
 import 'package:santimmap/core/native.dart';
 import 'package:santimmap/core/sms_parser.dart';
 import 'package:santimmap/core/store.dart';
@@ -71,7 +72,8 @@ class FakeNative extends Native {
   @override
   Future<void> openLink(String url) async {}
   @override
-  Future<void> setWidget(String a, String b) async {}
+  Future<void> setWidget(String income, String spent) async => widget = (income, spent);
+  (String, String)? widget;
 }
 
 int ms(int d, int h, [int m = 0]) => DateTime(2026, 12, d, h, m).millisecondsSinceEpoch;
@@ -283,6 +285,28 @@ void main() {
     await end(t);
   });
 
+  testWidgets('the card and the widget tell in and out, never the money held', (t) async {
+    await start(t);
+    final held = [fmt(s.balance), for (final b in s.balances.values) fmt(b)];
+    Finder onCard(String x) => find.descendant(of: find.byType(BankCard).first, matching: find.textContaining(x, findRichText: true));
+    expect(onCard('Nothing came in.'), findsOneWidget);
+    expect(onCard('246.24 birr went out.'), findsOneWidget);
+    for (final h in held.where((h) => h != '0')) {
+      expect(find.textContaining(h, findRichText: true), findsNothing, reason: h);
+    }
+    expect(native.widget, ('0', '24624'));
+    await t.runAsync(() => s.set('hide', '1'));
+    await t.pumpAndSettle();
+    expect(onCard('Nothing'), findsNothing, reason: 'hidden amounts do not give zero away');
+    expect(native.widget, ('', ''));
+    await t.runAsync(() => s.set('hide', '0'));
+    await t.pumpAndSettle();
+    await tap(t, find.byType(BankCard));
+    expect(find.text('${fmtSigned(s.balances[s.accounts.first.id]!)} birr'), findsOneWidget, reason: 'the balance is one tap away');
+    await shot(t, '02b-accounts');
+    await end(t);
+  });
+
   testWidgets('add money out and money in', (t) async {
     await start(t);
     final before = s.balance;
@@ -425,7 +449,7 @@ void main() {
     await tap(t, find.byTooltip('Back'));
     await t.drag(find.byType(ListView).first, const Offset(0, 900));
     await t.pumpAndSettle();
-    await tap(t, find.text('All my money'));
+    await tap(t, find.text('All accounts'));
     await shot(t, '13-accounts');
     await tap(t, find.byTooltip('Back'));
     await t.drag(find.byType(ListView).first, const Offset(0, 900));
@@ -446,14 +470,14 @@ void main() {
     expect((s.today.income, s.today.spent), (0, 9563 + 15061));
     expect(s.week.spent, 1000 + 9563 + 15061);
     expect(s.month.spent, greaterThan(s.week.spent));
-    Finder card(String x) => find.descendant(of: find.byType(BankCard).first, matching: find.text(x));
+    Finder card(String x) => find.descendant(of: find.byType(BankCard).first, matching: find.textContaining(x, findRichText: true));
     expect(card('Today'), findsOneWidget);
-    expect(card('−246.24'), findsOneWidget);
+    expect(card('246.24 birr went out.'), findsOneWidget);
     expect(find.text('This week'), findsOneWidget);
     expect(find.textContaining('to sort'), findsNothing);
     await t.runAsync(() => s.set('cardSpan', 'month'));
     await t.pumpAndSettle();
-    expect(card('+24,500'), findsOneWidget);
+    expect(card('24,500 birr came in.'), findsOneWidget);
     await end(t);
   });
 
@@ -622,11 +646,11 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await t.pumpWidget(RepaintBoundary(key: boundary, child: SantimMapApp(s)));
     await settle(t);
-    expect(find.text('All my money'), findsNothing);
+    expect(find.text('All accounts'), findsNothing);
     await shot(t, '15-locked');
     native.unlocks = true;
     await tap(t, find.text('Unlock SantimMap'));
-    expect(find.text('All my money'), findsOneWidget);
+    expect(find.text('All accounts'), findsOneWidget);
     await end(t);
   });
 

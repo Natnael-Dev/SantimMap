@@ -36,7 +36,9 @@ class Native {
 
   /// Wakes the app every day at [minutes] after midnight, Ethiopian time.
   Future<void> setDaily(bool on, int minutes) => _c.invokeMethod('setDaily', {'on': on, 'minutes': minutes});
-  Future<void> setWidget(String line1, String line2) => _c.invokeMethod('setWidget', {'a': line1, 'b': line2});
+
+  /// Today's in and out in santim. Empty means hidden.
+  Future<void> setWidget(String income, String spent) => _c.invokeMethod('setWidget', {'in': income, 'out': spent});
   Future<void> backgroundDone() => _c.invokeMethod('backgroundDone');
 
   void listen({required Future<void> Function() sms, required Future<void> Function() daily}) => _c.setMethodCallHandler(

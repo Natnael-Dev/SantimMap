@@ -488,7 +488,8 @@ class Store extends ChangeNotifier {
 
   Future<void> _widget() async {
     try {
-      await native.setWidget(hideMoney || (lock && !widgetAmounts) ? '' : '$balance', '${perDay ?? ''}');
+      final hidden = hideMoney || (lock && !widgetAmounts);
+      await native.setWidget(hidden ? '' : '${today.income}', hidden ? '' : '${today.spent}');
     } catch (_) {
       // The home-screen widget is optional.
     }

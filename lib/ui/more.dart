@@ -24,6 +24,10 @@ class AccountsPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BankCard(account: a, onEye: () => s.set('hide', s.hideMoney ? '0' : '1')),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                  child: Line(s.t('balanceNow'), s.hid('${fmtSigned(s.balances[a.id] ?? 0)} ${s.t('birr')}'), strong: true),
+                ),
                 Wrap(
                   children: [
                     TextButton.icon(

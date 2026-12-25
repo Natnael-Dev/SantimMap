@@ -15,6 +15,7 @@ import android.provider.Telephony
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlin.concurrent.thread
+import java.time.LocalDate
 
 /** Calls that work with or without a screen. Message text is never logged. */
 object Shared {
@@ -40,8 +41,9 @@ object Shared {
                 result.success(null)
             }
             "setWidget" -> {
-                c.getSharedPreferences("widget", 0).edit()
-                    .putString("a", call.argument<String>("a")).putString("b", call.argument<String>("b")).apply()
+                c.getSharedPreferences("widget", 0).edit().clear()
+                    .putString("in", call.argument<String>("in")).putString("out", call.argument<String>("out"))
+                    .putLong("day", LocalDate.now().toEpochDay()).apply()
                 BalanceWidget.refresh(c)
                 result.success(null)
             }

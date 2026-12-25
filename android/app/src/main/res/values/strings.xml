@@ -3,6 +3,9 @@
     <string name="channel">New payments</string>
     <string name="channel_daily">Daily spending</string>
     <string name="channel_budget">Budget alerts</string>
-    <string name="widget_daily">%1$s birr to spend per day</string>
-    <string name="widget_have">You have (birr)</string>
+    <string name="widget_today">Today</string>
+    <string name="widget_in">%1$s birr came in</string>
+    <string name="widget_out">%1$s birr went out</string>
+    <string name="widget_none_in">Nothing came in</string>
+    <string name="widget_none_out">Nothing went out</string>
 </resources>

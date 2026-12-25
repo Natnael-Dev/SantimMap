@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../core/calendar.dart';
@@ -9,8 +7,10 @@ import '../core/sms_parser.dart';
 import '../core/store.dart';
 import 'kit.dart';
 
-/// The balance as a real-size bank card. The contour lines are SantimMap's own
-/// mark: every account has a different piece of the same map.
+const _paper = Color(0xFFFBF7EC);
+
+/// A bank-card shaped slip that says in words what came in and what went out.
+/// It never shows how much money there is; the edge has the bank's colour.
 class BankCard extends StatelessWidget {
   const BankCard({super.key, this.account, this.onTap, required this.onEye});
   final Account? account; // Null shows all the money together.
@@ -63,9 +63,6 @@ class BankCard extends StatelessWidget {
       _ => Period.day(s.now()),
     };
     final sums = Sums(s.txs.where((t) => span.contains(t.at) && (a == null || t.accountId == a.id)));
-    final value = a == null ? s.balance : s.balances[a.id] ?? 0;
-    final name = a == null ? s.t('allMoney') : s.accountName(a);
-    const white = Colors.white;
     return Semantics(
       container: true,
       button: onTap != null,
@@ -73,14 +70,9 @@ class BankCard extends StatelessWidget {
         aspectRatio: 85.6 / 53.98,
         child: DecoratedBox(
           decoration: BoxDecoration(
+            color: _paper,
             borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color.lerp(colorOf(a), white, .16)!, colorOf(a), Color.lerp(colorOf(a), Colors.black, .28)!],
-            ),
-            border: Border.all(color: const Color(0x4DFFFFFF)),
-            boxShadow: [BoxShadow(color: colorOf(a).withValues(alpha: .34), blurRadius: 22, offset: const Offset(0, 10))],
+            boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 22, offset: Offset(0, 10))],
           ),
           child: Material(
             color: Colors.transparent,
@@ -88,82 +80,40 @@ class BankCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(24),
             child: InkWell(
               onTap: onTap,
-              child: CustomPaint(
-                painter: _Land(a?.id ?? 0),
-                child: FittedBox(
-                  // Drawn at one size and scaled, so proportions never break.
-                  child: SizedBox(
-                    width: 320,
-                    height: 320 * 53.98 / 85.6,
-                    child: MediaQuery.withNoTextScaling(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 12, 13),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+              child: FittedBox(
+                // Drawn at one size and scaled, so proportions never break.
+                child: SizedBox(
+                  width: 320,
+                  height: 320 * 53.98 / 85.6,
+                  child: MediaQuery.withNoTextScaling(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(width: 12, color: colorOf(a)),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 10, 14, 18),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Expanded(
-                                  child: Text(
-                                    name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: white, fontSize: 17, fontWeight: FontWeight.w700),
-                                  ),
+                                _head(s, a),
+                                const Spacer(),
+                                Text(
+                                  s.t(switch (s.cardSpan) {
+                                    'week' => 'thisWeek',
+                                    'month' => 'thisMonth',
+                                    _ => 'today',
+                                  }),
+                                  style: const TextStyle(color: Color(0xFF565862), fontSize: 14, fontWeight: FontWeight.w600),
                                 ),
-                                IconButton(
-                                  tooltip: s.t(s.hideMoney ? 'show' : 'hide'),
-                                  onPressed: onEye,
-                                  icon: Icon(s.hideMoney ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: white, size: 21),
-                                ),
+                                const SizedBox(height: 4),
+                                _line(s, sums.income, const Color(0xFF14683C), 'cameIn', 'noneIn'),
+                                _line(s, sums.spent, const Color(0xFFB92518), 'wentOut', 'noneOut'),
                               ],
                             ),
-                            Row(
-                              children: [
-                                const _Chip(),
-                                const SizedBox(width: 12),
-                                if (a != null && a.bank != null)
-                                  Text(
-                                    a.digits.isEmpty ? '' : '••••  ${a.digits}',
-                                    semanticsLabel: a.digits,
-                                    style: figures(13, color: const Color(0xE6FFFFFF), weight: FontWeight.w500),
-                                  ),
-                              ],
-                            ),
-                            const Spacer(),
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: Alignment.centerLeft,
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                                  textBaseline: TextBaseline.alphabetic,
-                                  children: [
-                                    Text(
-                                      s.hideMoney ? '••••••' : fmtSigned(value),
-                                      style: figures(35, color: white, weight: FontWeight.w700),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(s.t('birr'), style: const TextStyle(color: white, fontSize: 15)),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              s.t(switch (s.cardSpan) {
-                                'week' => 'thisWeek',
-                                'month' => 'thisMonth',
-                                _ => 'today',
-                              }),
-                              style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                            const SizedBox(height: 2),
-                            Row(children: [_side(s, sums.income, true), const SizedBox(width: 14), _side(s, sums.spent, false)]),
-                          ],
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
@@ -175,69 +125,45 @@ class BankCard extends StatelessWidget {
     );
   }
 
-  Widget _side(Store s, int v, bool isIn) => Expanded(
-    child: Row(
-      children: [
-        Text(s.t(isIn ? 'in' : 'out'), style: const TextStyle(color: Colors.white, fontSize: 13)),
-        const SizedBox(width: 6),
-        Flexible(child: Money(v, isIn: isIn, size: 15, light: true)),
-      ],
-    ),
+  Widget _head(Store s, Account? a) => Row(
+    children: [
+      if (a != null) ...[BankLogo(a.bank, size: 32), const SizedBox(width: 10)],
+      Expanded(
+        child: Text(
+          a == null ? s.t('allMoney') : s.accountName(a),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: ink, fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+      ),
+      if (a?.bank != null && a!.digits.isNotEmpty)
+        Text(
+          '•• ${a.digits}',
+          semanticsLabel: a.digits,
+          style: figures(13, color: ink),
+        ),
+      IconButton(
+        tooltip: s.t(s.hideMoney ? 'show' : 'hide'),
+        onPressed: onEye,
+        icon: Icon(s.hideMoney ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: ink, size: 21),
+      ),
+    ],
   );
-}
 
-class _Chip extends StatelessWidget {
-  const _Chip();
-  @override
-  Widget build(BuildContext c) => const CustomPaint(size: Size(38, 28), painter: _ChipPainter());
-}
-
-class _ChipPainter extends CustomPainter {
-  const _ChipPainter();
-  @override
-  void paint(Canvas c, Size s) {
-    c.drawRRect(RRect.fromRectAndRadius(Offset.zero & s, const Radius.circular(6)), Paint()..color = const Color(0xFFEBCB7A));
-    final p = Paint()
-      ..color = const Color(0xFF8A6A1E)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final w = s.width, h = s.height;
-    c.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(w / 2, h / 2), width: w * .34, height: h * .5), const Radius.circular(4)), p);
-    for (final y in [h * .36, h * .64]) {
-      c.drawLine(Offset(0, y), Offset(w * .33, y), p);
-      c.drawLine(Offset(w * .67, y), Offset(w, y), p);
-    }
-    c.drawLine(Offset(w / 2, 0), Offset(w / 2, h * .25), p);
-    c.drawLine(Offset(w / 2, h * .75), Offset(w / 2, h), p);
+  /// "1,250 birr came in." While amounts are hidden, zero is hidden as well.
+  Widget _line(Store s, int v, Color color, String end, String none) {
+    TextStyle style(Color k) =>
+        TextStyle(color: k, fontSize: 23, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: s.am ? 0 : -.4, fontFeatures: const [FontFeature.tabularFigures()]);
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text.rich(
+        TextSpan(
+          children: v == 0 && !s.hideMoney ? [TextSpan(text: s.t(none))] : [TextSpan(text: '${s.hid(fmt(v))} ${s.t('birr')}', style: style(color)), TextSpan(text: ' ${s.t(end)}')],
+        ),
+        maxLines: 1,
+        style: style(ink),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_) => false;
-}
-
-class _Land extends CustomPainter {
-  const _Land(this.seed);
-  final int seed;
-  @override
-  void paint(Canvas c, Size s) {
-    final p = Paint()
-      ..color = const Color(0x24FFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    final r = Random(seed * 7 + 3), a = r.nextDouble() * 6, b = r.nextDouble() * 6;
-    final mid = Offset(s.width * (.72 + r.nextDouble() * .2), s.height * (.2 + r.nextDouble() * .4));
-    for (var i = 1; i < 11; i++) {
-      final path = Path(), base = s.width * .052 * i;
-      for (var k = 0; k <= 72; k++) {
-        final t = k / 72 * 2 * pi;
-        final d = base * (1 + .16 * sin(2 * t + a) + .09 * sin(3 * t + b + i * .12));
-        final o = mid + Offset(cos(t) * d * 1.25, sin(t) * d);
-        k == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
-      }
-      c.drawPath(path, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_Land o) => o.seed != seed;
 }
