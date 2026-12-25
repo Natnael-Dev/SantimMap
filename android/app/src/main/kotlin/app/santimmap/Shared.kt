@@ -1,0 +1,98 @@
+package app.santimmap
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.provider.Telephony
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import kotlin.concurrent.thread
+
+/** Calls that work with or without a screen. Message text is never logged. */
+object Shared {
+    fun canRead(c: Context) = c.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
+
+    fun normal(s: String) = s.lowercase().replace(Regex("\\s+"), "")
+
+    fun handle(c: Context, call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "canReadSms" -> result.success(canRead(c))
+            "readInbox" -> {
+                val senders = call.argument<List<String>>("senders")!!.toSet()
+                val since = call.argument<Number>("since")!!.toLong()
+                work(result) { inbox(c, senders, since) }
+            }
+            "senderNames" -> work(result) { senderNames(c) }
+            "notify" -> {
+                notify(c, call.argument<String>("title")!!, call.argument<String>("text")!!)
+                result.success(null)
+            }
+            "setWidget" -> {
+                c.getSharedPreferences("widget", 0).edit()
+                    .putString("a", call.argument<String>("a")).putString("b", call.argument<String>("b")).apply()
+                BalanceWidget.refresh(c)
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    private fun work(result: MethodChannel.Result, job: () -> Any) {
+        val main = Handler(Looper.getMainLooper())
+        thread {
+            val r = try {
+                Result.success(job())
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+            main.post { r.fold({ result.success(it) }, { result.error("inbox", it.javaClass.simpleName, null) }) }
+        }
+    }
+
+    private fun inbox(c: Context, senders: Set<String>, since: Long): List<Map<String, Any>> {
+        val out = ArrayList<Map<String, Any>>()
+        if (!canRead(c)) return out
+        val cols = arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.DATE, Telephony.Sms.BODY)
+        c.contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, cols, "date >= ?", arrayOf("$since"), "date ASC")?.use {
+            while (it.moveToNext()) {
+                val sender = it.getString(0) ?: continue
+                if (normal(sender) !in senders) continue
+                out.add(mapOf("sender" to sender, "at" to it.getLong(1), "body" to (it.getString(2) ?: "")))
+            }
+        }
+        return out
+    }
+
+    private fun senderNames(c: Context): List<String> {
+        val out = LinkedHashSet<String>()
+        if (!canRead(c)) return emptyList()
+        c.contentResolver.query(Telephony.Sms.Inbox.CONTENT_URI, arrayOf(Telephony.Sms.ADDRESS), null, null, "date DESC")?.use {
+            while (it.moveToNext()) {
+                val s = it.getString(0) ?: continue
+                // Leave out people's phone numbers. Banks use names or short codes.
+                if (s.count { ch -> ch.isDigit() } < 7) out.add(s)
+            }
+        }
+        return out.toList()
+    }
+
+    private fun notify(c: Context, title: String, text: String) {
+        val m = c.getSystemService(NotificationManager::class.java)
+        m.createNotificationChannel(NotificationChannel("payments", c.getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT))
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        val hidden = Notification.Builder(c, "payments").setSmallIcon(R.drawable.ic_slip).setContentTitle(c.getString(R.string.app_name)).build()
+        m.notify(1, Notification.Builder(c, "payments").setSmallIcon(R.drawable.ic_slip).setContentTitle(title).setContentText(text)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden).setAutoCancel(true).setContentIntent(open(c)).build())
+    }
+
+    fun open(c: Context): PendingIntent =
+        PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
+}

@@ -1,0 +1,164 @@
+package app.santimmap
+
+import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.view.WindowManager
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import kotlin.concurrent.thread
+
+class MainActivity : FlutterActivity() {
+    companion object {
+        /** Set while the app is on screen, so a new message updates it directly. */
+        @Volatile var live: MethodChannel? = null
+        private const val SMS = 1
+        private const val NOTIFY = 2
+        private const val SAVE = 3
+        private const val OPEN = 4
+        private const val UNLOCK = 5
+        private const val MAX_FILE = 64 * 1024 * 1024
+    }
+
+    private var channel: MethodChannel? = null
+    private val waiting = HashMap<Int, MethodChannel.Result>()
+    private var toSave: ByteArray? = null
+
+    override fun configureFlutterEngine(engine: FlutterEngine) {
+        super.configureFlutterEngine(engine)
+        val c = MethodChannel(engine.dartExecutor.binaryMessenger, "santimmap/native")
+        channel = c
+        c.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "askSms" -> ask(SMS, arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS), result)
+                "askNotify" ->
+                    if (Build.VERSION.SDK_INT >= 33) ask(NOTIFY, arrayOf(Manifest.permission.POST_NOTIFICATIONS), result)
+                    else result.success(true)
+                "openSettings" -> {
+                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                    result.success(null)
+                }
+                "saveFile" -> {
+                    toSave = call.argument<ByteArray>("bytes")
+                    start(SAVE, Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                        .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, call.argument<String>("name")), result)
+                }
+                "openFile" -> start(OPEN, Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), result)
+                "hasDeviceLock" -> result.success(getSystemService(KeyguardManager::class.java).isDeviceSecure)
+                "unlock" -> {
+                    @Suppress("DEPRECATION")
+                    val i = getSystemService(KeyguardManager::class.java)
+                        .createConfirmDeviceCredentialIntent(call.argument<String>("title"), null)
+                    // No screen lock on the phone means there is nothing to check against.
+                    if (i == null) result.success(true) else start(UNLOCK, i, result)
+                }
+                "setPrivate" -> {
+                    if (call.argument<Boolean>("on") == true) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    result.success(null)
+                }
+                "openLink" -> {
+                    val uri = Uri.parse(call.argument<String>("url"))
+                    if (uri.scheme == "https") {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, uri))
+                        } catch (_: Exception) {
+                        }
+                    }
+                    result.success(null)
+                }
+                else -> Shared.handle(applicationContext, call, result)
+            }
+        }
+    }
+
+    private fun ask(code: Int, permissions: Array<String>, result: MethodChannel.Result) {
+        waiting.remove(code)?.success(false)
+        waiting[code] = result
+        requestPermissions(permissions, code)
+    }
+
+    private fun start(code: Int, intent: Intent, result: MethodChannel.Result) {
+        waiting.remove(code)?.success(null)
+        waiting[code] = result
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, code)
+        } catch (_: Exception) {
+            waiting.remove(code)?.success(null)
+        }
+    }
+
+    override fun onRequestPermissionsResult(code: Int, names: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(code, names, grants)
+        waiting.remove(code)?.success(grants.isNotEmpty() && grants.all { it == 0 })
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(code: Int, status: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(code, status, data)
+        val result = waiting.remove(code) ?: return
+        val uri = data?.data
+        when (code) {
+            UNLOCK -> result.success(status == Activity.RESULT_OK)
+            SAVE -> {
+                val bytes = toSave
+                toSave = null
+                if (status != Activity.RESULT_OK || uri == null || bytes == null) return result.success(false)
+                thread {
+                    val ok = try {
+                        contentResolver.openOutputStream(uri, "wt")!!.use { it.write(bytes) }
+                        true
+                    } catch (_: Exception) {
+                        false
+                    }
+                    runOnUiThread { result.success(ok) }
+                }
+            }
+            OPEN -> {
+                if (status != Activity.RESULT_OK || uri == null) return result.success(null)
+                thread {
+                    val bytes = try {
+                        contentResolver.openInputStream(uri)!!.use { s ->
+                            val out = java.io.ByteArrayOutputStream()
+                            val part = ByteArray(65536)
+                            while (true) {
+                                val n = s.read(part)
+                                if (n < 0) break
+                                out.write(part, 0, n)
+                                if (out.size() > MAX_FILE) throw IllegalStateException("too large")
+                            }
+                            out.toByteArray()
+                        }
+                    } catch (_: Exception) {
+                        ByteArray(0)
+                    }
+                    runOnUiThread { result.success(bytes) }
+                }
+            }
+        }
+    }
+
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        // Hidden from the recent-apps screen until the app has read its lock setting.
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        live = channel
+    }
+
+    override fun onStop() {
+        live = null
+        super.onStop()
+    }
+}
