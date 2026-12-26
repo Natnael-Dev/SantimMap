@@ -1,7 +1,8 @@
 """Drives the real release app on an emulator, as a person would.
 
-Upgrades from 1.1.0, sends invented bank messages, waits for the daily message
-at 21:30 and restarts the phone. Usage: journey.py OLD_APK NEW_APK SHOTS_DIR
+Upgrades from 1.1.0, sends invented bank messages, hides amounts, waits for the
+daily message at 21:30, restarts the phone and lets it miss an evening.
+Usage: journey.py OLD_APK NEW_APK SHOTS_DIR
 """
 import os, re, subprocess, sys, time
 import xml.etree.ElementTree as ET
@@ -40,7 +41,13 @@ def words():
     return '\n'.join(t for t, _ in nodes() if t)
 
 
-def find(text, wait=40):
+def swipe(up=True):
+    a, b = (1500, 700) if up else (700, 1500)
+    sh(f'input swipe 500 {a} 500 {b} 400')
+    time.sleep(1)
+
+
+def find(text, wait=40, scroll=False):
     end = time.time() + wait
     while time.time() < end:
         hits = [b for t, b in nodes() if text in t]
@@ -48,13 +55,13 @@ def find(text, wait=40):
             # The smallest box that has the words is the control itself.
             boxes = [tuple(map(int, re.findall(r'-?\d+', b))) for b in hits]
             return min(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
-        time.sleep(1)
+        swipe() if scroll else time.sleep(1)
     shot('failed')
     raise SystemExit(f'not on screen: {text!r}\n--- screen:\n{words()}')
 
 
-def tap(text):
-    a, b, c, d = find(text)
+def tap(text, scroll=False):
+    a, b, c, d = find(text, scroll=scroll)
     sh(f'input tap {(a + c) // 2} {(b + d) // 2}')
     time.sleep(1.5)
 
@@ -67,8 +74,16 @@ def ok(name, good, detail=''):
 
 
 def sms(text, sender='127'):
+    """Sends a message and waits until the phone has stored it."""
+    count = lambda: sh('content query --uri content://sms/inbox --projection _id', check=False).count('Row:')
+    before = count()
     adb('emu', 'sms', 'send', sender, text)
-    time.sleep(1)
+    end = time.time() + 60
+    while time.time() < end:
+        if count() > before:
+            return
+        time.sleep(1)
+    raise SystemExit('the phone did not store the message')
 
 
 def paid(n, amount, balance):
@@ -76,25 +91,46 @@ def paid(n, amount, balance):
             f'Your transaction number is EXA000000{n}. Your current balance is ETB {balance}.')
 
 
-def clock(hms):
-    """Sets the time of day in Ethiopia, on the phone's own date."""
-    day = sh('date +%m%d').strip()
-    year = sh('date +%Y').strip()
+DAY = '28'  # A Monday in December 2026, so the week and the month hold every payment.
+
+
+def clock(hms, day=None):
+    """Sets the clock of the phone, in Ethiopian time. Android tells the apps itself."""
+    global DAY
+    DAY = day or DAY
     h, m, s = hms.split(':')
-    sh(f'date {day}{h}{m}{year}.{s}')
-    sh('am broadcast -a android.intent.action.TIME_SET', check=False)
+    sh(f'date 12{DAY}{h}{m}2026.{s}')
     time.sleep(2)
 
 
 def told():
+    """(title, text, time shown) of each notification of the app."""
     d = sh('dumpsys notification --noredact', check=False)
-    mine = [b for b in d.split('NotificationRecord(')[1:] if f'pkg={APP}' in b]
-    return [m for b in mine for m in re.findall(r'android\.title=\w+ \((.*?)\)\n', b)]
+    out = []
+    for b in d.split('NotificationRecord(')[1:]:
+        if f'pkg={APP}' not in b:
+            continue
+        t = re.search(r'android\.title=\w+ \((.*)\)', b)
+        x = re.search(r'android\.text=\w+ \((.*)\)', b)
+        w = re.search(r'mCreationTimeMs=(\d+)', b)
+        if t and (t[1], x and x[1], w and w[1]) not in out:
+            out.append((t[1], x and x[1], w and w[1]))
+    return out
+
+
+def daily(words, wait=100):
+    end = time.time() + wait
+    while time.time() < end:
+        hits = [n for n in told() if n[0] == words]
+        if hits:
+            return hits[0]
+        time.sleep(1)
+    shot('failed')
+    raise SystemExit(f'no message {words!r}; shown: {told()}; now {sh("date")}')
 
 
 def alarm():
-    d = sh('dumpsys alarm', check=False)
-    return 'app.santimmap.DAILY' in d
+    return 'app.santimmap.DAILY' in sh('dumpsys alarm', check=False)
 
 
 def ready():
@@ -123,7 +159,7 @@ for p in ['READ_SMS', 'RECEIVE_SMS'] + (['POST_NOTIFICATIONS'] if api >= 33 else
 sms(paid(1, '100.00', '900.00'))
 sh(f'am start -W -n {APP}/.MainActivity')
 tap('Read my bank messages')
-tap('Continue')
+tap('Continue', scroll=True)
 find('All accounts')
 shot('01-old-version')
 ok('1.1.0 reads a message', '100' in words())
@@ -135,4 +171,73 @@ shot('02-upgraded')
 ok('the payment is still there after the update', '100' in words(), sh(f'dumpsys package {APP} | grep versionName').strip())
 perms = sh(f'dumpsys package {APP}')
 ok('no internet permission on the phone', 'android.permission.INTERNET' not in perms)
-print('journey so far is fine on API', api)
+
+# Hidden amounts, on the real screens.
+tap('Hide amounts: This week')
+find('Show amounts: This week')
+ok('week can be hidden alone', 'Hide amounts: This month' in words() and 'Hide amounts: All accounts' in words())
+shot('03-week-hidden')
+tap('Show amounts: This week')
+
+# The daily message, with the app closed.
+sh('input keyevent KEYCODE_HOME')
+time.sleep(3)
+clock('21:29:35')
+ok('an alarm is set', alarm())
+early = [n for n in told() if 'spent' in n[0]]
+ok('nothing is said before 21:30', not early, str(early))
+first = daily("You've spent 100 ETB today.")
+at = sh("date +%H:%M:%S").strip()
+ok('the daily message comes at 21:30', '21:30:00' <= at <= '21:31:00', f'seen at {at}: {first[0]!r}')
+ok('it holds today\'s spending only', first[1] in (None, '', 'null'), str(first))
+sh('cmd statusbar expand-notifications', check=False)
+time.sleep(2)
+shot('04-daily')
+sh('cmd statusbar collapse', check=False)
+clock('21:29:50')
+time.sleep(40)
+again = daily("You've spent 100 ETB today.")
+ok('it comes once a day, also when the clock is set back', again == first and sum('spent' in n[0] for n in told()) == 1, str(told()))
+
+# A message that comes while the app is closed.
+clock('22:10:00')
+sms(paid(2, '50.00', '850.00'))
+end = time.time() + 90
+while time.time() < end and not any('50 birr' in n[0] for n in told()):
+    time.sleep(2)
+ok('a payment is read while the app is closed', any('50 birr' in n[0] for n in told()), str(told()))
+
+# The phone is off at 21:30 and starts later.
+adb('reboot')
+time.sleep(10)
+ready()
+adb('root', check=False)
+time.sleep(4)
+adb('wait-for-device')
+end = time.time() + 90
+while time.time() < end and not alarm():
+    time.sleep(3)
+ok('the alarm is back after a restart', alarm())
+clock('14:00:00', '29')
+sms(paid(3, '30.00', '820.00'))
+time.sleep(25)
+clock('22:05:00')
+missed = daily("You've spent 30 ETB today.", 150)
+ok('an evening that was missed is told the same evening', True, f'seen at {sh("date +%H:%M:%S").strip()}')
+
+# Hiding all accounts also hides the daily message.
+sh(f'am start -W -n {APP}/.MainActivity')
+tap('Hide amounts: All accounts')
+find('Show amounts: All accounts')
+seen = words()
+ok('no amount is on the screen', not re.search(r'\d[\d,.]* birr|\d,\d{3}|\d\.\d{2}', seen), seen.replace('\n', ' | '))
+shot('05-all-hidden')
+sh('input keyevent KEYCODE_HOME')
+time.sleep(3)
+clock('21:29:45', '30')
+daily("Open SantimMap to see today's spending.")
+ok('the daily message holds no amount while hidden', not any(re.search(r'spent \d', n[0]) for n in told()), str(told()))
+
+crash = [x for x in sh('logcat -d -b crash', check=False).splitlines() if APP in x]
+ok('nothing crashed', not crash, '\n'.join(crash))
+print('the whole journey is fine on API', api)

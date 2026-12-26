@@ -648,7 +648,7 @@ class GlassButton extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
-            child: SizedBox.square(dimension: 46, child: Icon(icon, size: 22, color: onTap == null ? l.soft.withValues(alpha: .4) : l.ink)),
+            child: SizedBox.square(dimension: 48, child: Icon(icon, size: 22, color: onTap == null ? l.soft.withValues(alpha: .4) : l.ink)),
           ),
         ),
       ),
@@ -811,13 +811,21 @@ class Eye extends StatelessWidget {
         );
     }
 
-    return round
-        ? GlassButton(icon, tip, tap)
-        : IconButton(
-            tooltip: tip,
-            onPressed: tap,
-            icon: Icon(icon, size: 21, color: color ?? Look.of(c).ink),
-          );
+    // The words are a label, not only a tooltip, so that every screen reader says them.
+    return Semantics(
+      container: true,
+      button: true,
+      label: tip,
+      onTap: tap,
+      excludeSemantics: true,
+      child: round
+          ? GlassButton(icon, tip, tap)
+          : IconButton(
+              tooltip: tip,
+              onPressed: tap,
+              icon: Icon(icon, size: 21, color: color ?? Look.of(c).ink),
+            ),
+    );
   }
 }
 
