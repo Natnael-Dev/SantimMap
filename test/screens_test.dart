@@ -344,7 +344,7 @@ void main() {
     await tap(t, nav('Activity'));
     await tap(t, find.textContaining('to check'));
     await shot(t, '10-check');
-    await tap(t, find.textContaining('Money went out'));
+    await tap(t, find.textContaining('Went out'));
     expect(s.issues, hasLength(1), reason: 'the amount is asked for, not guessed');
     await t.enterText(find.byType(TextField), '50');
     await settle(t);

@@ -31,5 +31,10 @@ Future<void> budgetAlert(Store s) async {
   if (level == 0 || (old.startsWith(key) && (int.tryParse(old.substring(key.length)) ?? 0) >= level)) return;
   await s.set('alerted', '$key$level');
   final show = !s.hidesMonth && s.notifyAmounts;
-  await s.native.notify(s.t('budget$level'), show ? '${s.t(s.left! < 0 ? 'over' : 'left')}: ${fmt(s.left!.abs())} ${s.t('birr')}' : s.t('openToSee'), kind: 'budget');
+  // How much is used is hidden too: with the limit it would tell the amount.
+  await s.native.notify(
+    s.t(show ? 'budget$level' : 'budgetNews'),
+    show ? '${s.t(s.left! < 0 ? 'over' : 'left')}: ${fmt(s.left!.abs())} ${s.t('birr')}' : s.t('openToSee'),
+    kind: 'budget',
+  );
 }

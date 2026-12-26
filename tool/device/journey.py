@@ -238,6 +238,19 @@ clock('21:29:45', '30')
 daily("Open SantimMap to see today's spending.")
 ok('the daily message holds no amount while hidden', not any(re.search(r'spent \d', n[0]) for n in told()), str(told()))
 
+# A damaged database. Android itself deletes such a file, so this needs a real Android.
+sh(f'am force-stop {APP}')
+db = f'/data/data/{APP}/databases/santimmap.db'
+pages = int(sh(f'stat -c %s {db}')) // 4096
+sh(f'dd if=/dev/urandom of={db} bs=4096 seek=2 count=1 conv=notrunc')
+sh(f'am start -W -n {APP}/.MainActivity')
+time.sleep(6)
+files = sh(f'ls /data/data/{APP}/databases')
+ok('a damaged file is kept and replaced', 'santimmap.db.damaged' in files and 'santimmap.db\n' in files, f'{pages} pages: ' + files.replace('\n', ' '))
+seen = words()
+ok('the app opens with a damaged file', 'All accounts' in seen or 'Read my bank messages' in seen, seen.replace('\n', ' | '))
+shot('06-damaged')
+
 crash = [x for x in sh('logcat -d -b crash', check=False).splitlines() if APP in x]
 ok('nothing crashed', not crash, '\n'.join(crash))
 print('the whole journey is fine on API', api)

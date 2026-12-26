@@ -121,7 +121,8 @@ class _ActivityPageState extends State<ActivityPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('${list.length} ${s.t('payments')}', style: TextStyle(color: l.soft, fontSize: 14)),
+              // With very large text the title needs the room.
+              if (MediaQuery.textScalerOf(c).scale(10) < 15) Text('${list.length} ${s.t('payments')}', style: TextStyle(color: l.soft, fontSize: 14)),
               if (view != null) Eye(shut: viewShut, name: s.t(view == 'hideWeek' ? 'thisWeek' : 'thisMonth'), onTap: () => s.set(view, viewShut ? '0' : '1')),
             ],
           ),

@@ -138,41 +138,52 @@ class Ledger {
   /// `recovered` then tells the person.
   static Future<Ledger> open(String path, {DatabaseFactory? factory, int version = ledgerVersion, Map<int, Step> steps = ledgerSteps, bool repair = true}) async {
     final f = factory ?? databaseFactory;
-    Database? db;
-    try {
-      final old = await _storedVersion(path);
-      if (old > version) throw NewerData();
-      if (old > 0 && old < version) await _copy(path, '$path.v$old');
-      db = await _connect(f, path, version, steps);
-      final state = (await db.rawQuery('PRAGMA quick_check(1)')).first.values.first;
-      if (state != 'ok') throw const _Damaged();
-      return Ledger(db);
-    } on Exception catch (e) {
-      if (!repair || !_isDamage(e)) rethrow;
+    final old = await _storedVersion(path);
+    if (old > version) throw NewerData();
+    // Android deletes a damaged database when it is opened for writing. So the
+    // file is checked first, in a way that only reads.
+    final healthy = await _healthy(f, path);
+    if (healthy != false && old > 0 && old < version) await _copy(path, '$path.v$old');
+    if (healthy == true) return Ledger(await _connect(f, path, version, steps));
+    var bad = path;
+    if (healthy == null) {
+      // It cannot be read alone, for example when a write was cut off. Opening it
+      // mends that, but it is copied first in case the file is damaged as well.
+      await _copy(path, bad = '$path.before');
+      var replaced = false;
+      Database? db;
       try {
-        await db?.close();
-      } on Exception {
-        // It cannot be closed cleanly. It is moved away next.
+        db = await _connect(f, path, version, steps, onNew: () => replaced = true);
+        if (!replaced && await _sound(db)) {
+          await _delete(bad);
+          return Ledger(db);
+        }
+      } on DatabaseException catch (e) {
+        if (!_isDamage(e)) rethrow;
       }
+      await db?.close();
     }
+    if (!repair) throw const DamagedLedger();
     var aside = '$path.damaged';
     for (var n = 2; File(aside).existsSync(); n++) {
       aside = '$path.damaged$n';
     }
+    if (bad != path) await _delete(path);
     for (final end in _parts) {
-      if (File('$path$end').existsSync()) await File('$path$end').rename('$aside$end');
+      if (File('$bad$end').existsSync()) await File('$bad$end').rename('$aside$end');
     }
     final fresh = Ledger(await _connect(f, path, version, steps));
     await fresh._salvage(f, aside);
     return fresh;
   }
 
-  static Future<Database> _connect(DatabaseFactory f, String path, int version, Map<int, Step> steps) => f.openDatabase(
+  static Future<Database> _connect(DatabaseFactory f, String path, int version, Map<int, Step> steps, {void Function()? onNew}) => f.openDatabase(
     path,
     options: OpenDatabaseOptions(
       version: version,
       onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
       onCreate: (d, _) async {
+        onNew?.call();
         for (final s in _schema) {
           await d.execute(s);
         }
@@ -189,10 +200,29 @@ class Ledger {
   static const _cashRow = {'bank': null, 'digits': 'cash', 'name': null};
   static const _parts = ['', '-wal', '-shm', '-journal'];
 
-  static bool _isDamage(Exception e) {
-    if (e is _Damaged) return true;
+  static bool _isDamage(DatabaseException e) {
     final t = '$e'.toLowerCase();
-    return e is DatabaseException && (t.contains('malformed') || t.contains('not a database') || t.contains('corrupt'));
+    return t.contains('malformed') || t.contains('not a database') || t.contains('corrupt');
+  }
+
+  static Future<bool> _sound(Database d) async => (await d.rawQuery('PRAGMA quick_check(1)')).first.values.first == 'ok';
+
+  /// Null when it cannot be told without writing.
+  static Future<bool?> _healthy(DatabaseFactory f, String path) async {
+    if (!File(path).existsSync() || await File(path).length() == 0) return true;
+    Database? d;
+    try {
+      d = await f.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+      return await _sound(d);
+    } on DatabaseException catch (e) {
+      return _isDamage(e) ? false : null;
+    } finally {
+      try {
+        await d?.close();
+      } on DatabaseException {
+        // It was only read.
+      }
+    }
   }
 
   /// The version is in the file's first page, so it is known before opening.
@@ -209,8 +239,14 @@ class Ledger {
   }
 
   static Future<void> _copy(String from, String to) async {
-    for (final end in ['', '-wal']) {
+    for (final end in _parts) {
       if (File('$from$end').existsSync()) await File('$from$end').copy('$to$end');
+    }
+  }
+
+  static Future<void> _delete(String path) async {
+    for (final end in _parts) {
+      if (File('$path$end').existsSync()) await File('$path$end').delete();
     }
   }
 
@@ -560,13 +596,14 @@ class Ledger {
       await t.insert('accounts', _cashRow);
     });
     await db.execute('VACUUM');
-    final own = File(db.path), copy = RegExp(r'\.(v\d+|damaged\d*)(-wal|-shm|-journal)?$');
+    final own = File(db.path), copy = RegExp(r'\.(v\d+|before|damaged\d*)(-wal|-shm|-journal)?$');
     for (final f in own.parent.listSync().whereType<File>()) {
       if (f.path.startsWith('${own.path}.') && copy.hasMatch(f.path)) f.deleteSync();
     }
   }
 }
 
-class _Damaged implements Exception {
-  const _Damaged();
+/// The database is damaged and was left as it is.
+class DamagedLedger implements Exception {
+  const DamagedLedger();
 }

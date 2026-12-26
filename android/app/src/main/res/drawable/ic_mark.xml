@@ -1,0 +1,7 @@
+<!-- The mark of the app for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <group android:translateX="-10.02" android:translateY="-10.02" android:scaleX="0.4078" android:scaleY="0.4078">
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="10.5" android:pathData="M64,36.5H46A8.75,8.75 0,0 0,46 54H62A8.75,8.75 0,0 1,62 71.5H44" />
+        <path android:strokeColor="#FFFFFF" android:strokeWidth="3" android:strokeLineJoin="round" android:fillColor="#FFFFFF" android:pathData="M62.5,28.5L73.5,36.5L62.5,44.5ZM45.5,63.5L34.5,71.5L45.5,79.5Z" />
+    </group>
+</vector>

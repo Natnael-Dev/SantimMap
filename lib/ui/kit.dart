@@ -162,9 +162,9 @@ class _Light extends CustomPainter {
     void glow(Offset at, double r, Color color) =>
         c.drawRect(all, Paint()..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: at, radius: r)));
     final turn = HSLColor.fromColor(l.accent), near = turn.withHue((turn.hue + 330) % 360).toColor();
-    glow(Offset(s.width * .1, s.height * .04), s.width * 1.05, l.accent.withValues(alpha: l.dark ? .24 : .55));
-    glow(Offset(s.width * 1.05, s.height * .42), s.width * .85, near.withValues(alpha: l.dark ? .12 : .20));
-    glow(Offset(s.width * .05, s.height * .95), s.width * .9, l.accent.withValues(alpha: l.dark ? .10 : .24));
+    glow(Offset(s.width * .1, s.height * .04), s.width * 1.05, l.accent.withValues(alpha: l.dark ? .22 : .40));
+    glow(Offset(s.width * 1.05, s.height * .42), s.width * .85, near.withValues(alpha: l.dark ? .10 : .14));
+    glow(Offset(s.width * .05, s.height * .95), s.width * .9, l.accent.withValues(alpha: l.dark ? .08 : .16));
   }
 
   @override

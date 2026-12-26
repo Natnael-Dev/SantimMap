@@ -105,8 +105,8 @@ object Shared {
         m.createNotificationChannel(NotificationChannel(kind, c.getString(name), NotificationManager.IMPORTANCE_DEFAULT))
         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         if (kind == "daily" && !Daily.claim(c)) return
-        val hidden = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_slip).setContentTitle(c.getString(R.string.app_name)).build()
-        val n = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_slip).setContentTitle(title)
+        val hidden = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_mark).setContentTitle(c.getString(R.string.app_name)).build()
+        val n = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_mark).setContentTitle(title)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden).setAutoCancel(true).setContentIntent(open(c))
         if (text.isNotEmpty()) n.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
         m.notify(id, n.build())

@@ -188,39 +188,36 @@ class _Spent extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c), soft = Look.of(c).soft;
-    return Paper(
-      margin: EdgeInsets.zero,
-      onTap: onTap,
+    // The eye lies on top of the card, so that all of it can be tapped.
+    return Stack(
       children: [
-        // The eye reaches into the card's own margin, so the card stays as small.
-        SizedBox(
-          height: 36,
-          child: OverflowBox(
-            maxHeight: 48,
-            alignment: Alignment.center,
-            child: Transform.translate(
-              offset: const Offset(12, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  Eye(shut: shut, name: name, onTap: () => s.set(setting, shut ? '0' : '1')),
-                ],
+        Paper(
+          margin: EdgeInsets.zero,
+          onTap: onTap,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 32, bottom: 8),
+              child: SizedBox(
+                height: 24,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ),
               ),
             ),
-          ),
+            Text(s.t('spent'), style: TextStyle(color: soft, fontSize: 13)),
+            Money(sums.spent, isIn: false, size: 22, hidden: hidden),
+            const SizedBox(height: 6),
+            Text(s.t('in'), style: TextStyle(color: soft, fontSize: 13)),
+            Money(sums.income, isIn: true, size: 15, hidden: hidden),
+          ],
         ),
-        Text(s.t('spent'), style: TextStyle(color: soft, fontSize: 13)),
-        Money(sums.spent, isIn: false, size: 22, hidden: hidden),
-        const SizedBox(height: 6),
-        Text(s.t('in'), style: TextStyle(color: soft, fontSize: 13)),
-        Money(sums.income, isIn: true, size: 15, hidden: hidden),
+        Positioned(
+          top: 4,
+          right: 4,
+          child: Eye(shut: shut, name: name, onTap: () => s.set(setting, shut ? '0' : '1')),
+        ),
       ],
     );
   }
