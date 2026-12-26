@@ -1,7 +1,7 @@
 import 'dart:ffi' show Abi;
 
 /// The same as in pubspec.yaml; a test compares them.
-const appVersion = '1.2.0';
+const appVersion = '1.3.0';
 
 /// The web page that compares this version with the newest one. The app has no
 /// internet permission, so the browser does the asking. What follows the # stays

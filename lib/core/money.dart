@@ -2,8 +2,9 @@
 library;
 
 /// Matches one written amount. It never swallows a full stop that ends a
-/// sentence, so "9.43.To" gives 9.43.
-const amountPattern = r'\d+(?:,\d{3})*(?:\.\d+)?';
+/// sentence, so "9.43.To" gives 9.43. It takes wrong groups such as "1,00.00"
+/// whole, so that [parseSantim] refuses them instead of reading 1 birr.
+const amountPattern = r'\d+(?:,\d+)*(?:\.\d+)?';
 
 /// Returns null when the text is not an exact amount of santim.
 int? parseSantim(String text) {

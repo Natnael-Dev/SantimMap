@@ -155,7 +155,7 @@ final _in = [
 
 /// Cash given to an M-PESA agent raises the balance, but it is most likely the
 /// person's own cash. It is not counted as income, and the person is asked.
-final _agent = _re(r'\byou have (?:successfully )?deposited\b');
+final _agent = _re('\\byou have (?:successfully )?deposited\\b(?=$_run\\bagent\\b)');
 final _airtime = _re('\\breceived (?:your )?$_money (?:\\w+ ){0,2}(?:airtime|bonus|data)\\b');
 final _held = _re(r'\b(?:is|was|been) (?:locked|blocked|held)\b');
 final _loan = _re(r'\b(?:loan|overdraft)\b');
@@ -218,6 +218,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   if (o == null && i == null) {
     if (_code.hasMatch(t)) return const Ignored('code');
     if (_held.hasMatch(t)) return const Ignored('held');
+    if (hasMoney && _reversed.hasMatch(t) && _evidence.hasMatch(t)) return Unclear('reversed', balance: _bal(t));
     if (_failed.hasMatch(t)) return const Ignored('failed');
     if (hasMoney && _moves.hasMatch(t) && _evidence.hasMatch(t)) {
       return Unclear('direction', balance: _bal(t));

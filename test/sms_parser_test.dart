@@ -46,6 +46,29 @@ void main() {
     });
   });
 
+  group('never guessed', () {
+    for (final (name, bank, text, reason) in [
+      ('a number with wrong groups', Bank.cbe, 'Dear xyz your Account 1*****0001 has been debited with ETB 1,00.00. Your Current Balance is ETB 5.00.', 'amount'),
+      ('another currency', Bank.awash, 'Your account 01320***00 has been credited with USD 100.00. Balance USD 400.00', 'amount'),
+      ('money that comes back', Bank.cbe, 'ETB 500.00 has been reversed to your account 1*****0001. Balance ETB 1,400.00', 'reversed'),
+      ('a wallet deposit to a bank', Bank.mpesa, 'Dear Example, you have deposited 200.00 Birr to Example Bank. Your M-PESA balance is 40.00 Birr.', 'direction'),
+      ('two directions', Bank.boa, 'Your account 1***0001 was credited with ETB 500.00 by salary. You have paid ETB 5.00 as fee. Balance: ETB 495.00', 'direction'),
+      ('a number too large', Bank.cbe, 'Dear xyz your Account 1*****0001 has been debited with ETB 99999999999999999999.00. Balance ETB 5.00.', 'amount'),
+    ]) {
+      test(name, () => expect(parseSms(bank, text, at), isA<Unclear>().having((u) => u.reason, 'reason', reason)));
+    }
+    test('and never taken as a payment', () {
+      for (final text in [
+        'Dear customer, ETB 500.00 will be debited from your account on 30/12/2026 for loan repayment.',
+        'Transaction failed: ETB 500.00 was not debited from your account 1*****0001. Balance ETB 900.00',
+        'Example Person requested ETB 200.00 from you. Approve it in the app.',
+        'Your OTP is 123456. Do not share. ETB 500.00 transfer request.',
+      ]) {
+        expect(parseSms(Bank.telebirr, text, at), isA<Ignored>(), reason: text);
+      }
+    });
+  });
+
   group('direction', () {
     test('money in', () {
       final a = pay(

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+New
+- The daily message comes at 21:30 Ethiopian time and says only what you spent today. It comes once a day, also after a restart or a missed evening. Settings tells you if Android may send it late.
+- An eye on the week, on the month and on each account. A switch hides all accounts at once and gives your own choices back.
+- A new icon, also for themed icons on Android 13 and later.
+
+Fixed
+- Two real payments with the same words are no longer taken for one message. If the bank's balance does not prove it, the app asks.
+- Messages that arrive in the wrong order no longer leave a wrong balance or a false "missing payment".
+- Cash you put in with an M-PESA agent is no longer counted as income.
+- A message with a badly written number, a reversal or a deposit to a bank is asked about, not guessed or passed over.
+- A damaged database is set aside and rebuilt from what can be read. Before, Android could delete it.
+- A damaged setting can no longer stop the app from opening.
+- A backup with a wrong row is refused before anything is replaced.
+- "Read older messages" is no longer skipped while a short read is running.
+- Setting the clock back no longer keeps the app unlocked.
+
+Changed
+- Backups use 600,000 rounds to make the key. Older backups still open. Version 1.2 and earlier cannot open new ones.
+- Settings are saved without reading all payments again.
+
 ## 1.2.0 (unreleased)
 
 - Once a month the app asks if you want to look for a new version. Your browser does the checking; the app still has no internet permission.

@@ -38,7 +38,7 @@ No account. No internet permission. No adverts. English and አማርኛ.
   </tr>
 </table>
 
-Also: a monthly budget with alerts, cash and loans by hand, a daily spending message at 18:00, a home-screen widget, an app lock and an encrypted backup.
+Also: a monthly budget with alerts, cash and loans by hand, one daily message at 21:30 with only what you spent, eyes that hide a week, a month or one account, a home-screen widget, an app lock and an encrypted backup.
 
 <sub>Pictures are from the real app with invented payments.</sub>
 

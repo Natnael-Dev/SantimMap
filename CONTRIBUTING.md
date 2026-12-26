@@ -29,7 +29,7 @@ flutter run
 ## Before a pull request
 
 ```sh
-dart format lib test
+dart format lib test tool
 flutter analyze
 flutter test
 ```

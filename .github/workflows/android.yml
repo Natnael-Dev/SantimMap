@@ -42,6 +42,13 @@ jobs:
         run: |
           flutter build apk --release
           mkdir -p out && cp build/app/outputs/flutter-apk/app-release.apk out/new.apk
+      - name: Build the file for one kind of phone, as a release does
+        run: |
+          flutter build apk --release --split-per-abi --target-platform android-arm64
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
+          # 1.1.0 has number 2002 on these phones. A new version must be higher.
+          code=$("$tools/aapt2" dump badging build/app/outputs/flutter-apk/app-arm64-v8a-release.apk | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          echo "version number $code"; test "$code" -gt 2002
       - name: Kotlin tests and lint
         run: cd android && ./gradlew :app:testReleaseUnitTest :app:lintVitalRelease --console=plain
       - name: Build version 1.1.0 with the same key, for the upgrade test
