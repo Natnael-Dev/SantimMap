@@ -1,0 +1,43 @@
+# Decisions
+
+Why things are as they are. Newest first. Add a line when you change one.
+
+## 1.3.0
+
+**The daily message holds one figure.** Today's spending in Ethiopia, nothing else. The time is 21:30 Ethiopian time wherever the phone is. It can still be changed in Settings, because a person who works at night may need that. If a message is missed, it comes the same evening or not at all: yesterday's figure under today's name would be wrong.
+
+**Exact alarms.** Android 13 and later give `USE_EXACT_ALARM` to the app at install. Google Play allows it only for alarm and calendar apps, so a version for the Play Store would have to ask the person instead. On Android 12 the person can take the right away. Then the app falls back to an alarm that Android may delay, and Settings says so. No Android app can promise the minute on phones that stop background apps.
+
+**The same words twice.** The network sometimes delivers a message twice, and people sometimes pay the same shop the same amount twice. A bank reference or the bank's balance settles it. If neither can, the app asks. It never drops a payment in silence, and never adds one on a guess.
+
+**Cash given to an M-PESA agent** raises the balance but is most likely the person's own cash, so it counts as a move, not as income, and the app asks. Deposits stored by older versions are not changed in silence.
+
+**A sum with a hidden account in it is hidden.** Taking the account out of the sum would show a wrong total. Showing the sum would give the hidden amount away to anyone who can subtract.
+
+**The switch for all accounts is separate** from the choice for each account, so switching it back gives every choice back. While it is on, one account's eye cannot open it and says why.
+
+**The database is not encrypted by the app.** Android keeps it apart from other apps and encrypts the phone. The same messages lie unencrypted in the phone's inbox, so a second layer adds little, while a lost key would lose everything. It would also need a large native library.
+
+**Backups cannot be opened by older versions.** The key now takes 600,000 rounds, which is the present advice for PBKDF2 with SHA-256. Older backups still open.
+
+**The table version stays 1.** Nothing in the tables had to change. The way to change them is ready and tested.
+
+**Names of the pages stay:** Home, Activity, Budget, Add. They are plain words that people know.
+
+**Release files are built where the key is.** The key that signed 1.1.0 is only on the owner's computer. It is not copied to GitHub, and no other key is ever used for a release. CI uses a key it throws away.
+
+### The icon
+
+![Seven icons at launcher sizes](images/icons.png)
+
+| Idea | Verdict |
+|---|---|
+| **C. Two ways (chosen)** | An S for Santim made of one arrow out and one arrow in, which is what the app shows. Clear at 24 pixels, in one colour and in every mask |
+| Before: slip in a printer | Five colours and small parts that blur below 48 pixels |
+| A. Folded slip | Pretty and closest to the name, but reads as a maps app |
+| B. Coin pin | Strong shape, but says "places", not money |
+| D. Contour coin | Lost on dark wallpaper, busy when small |
+| E. Slip that speaks | Reads as a messaging app |
+| F. Two bars | Reads as a settings switch |
+
+Ink and green on the app's own yellow. Red for "out" was tried too: red, yellow and green together look like a flag.

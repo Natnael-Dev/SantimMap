@@ -56,8 +56,7 @@ def find(text, wait=40, scroll=False):
             boxes = [tuple(map(int, re.findall(r'-?\d+', b))) for b in hits]
             return min(boxes, key=lambda b: (b[2] - b[0]) * (b[3] - b[1]))
         swipe() if scroll else time.sleep(1)
-    shot('failed')
-    raise SystemExit(f'not on screen: {text!r}\n--- screen:\n{words()}')
+    fail(f'not on screen: {text!r}\n--- screen:\n{words()}')
 
 
 def tap(text, scroll=False):
@@ -66,11 +65,17 @@ def tap(text, scroll=False):
     time.sleep(1.5)
 
 
+def fail(why):
+    shot('failed')
+    log = sh('logcat -d -b crash,main,system', check=False).splitlines()
+    mine = [x for x in log if APP in x or 'AndroidRuntime' in x or ' flutter ' in x or 'DEBUG   :' in x]
+    raise SystemExit(why + '\n--- log:\n' + '\n'.join(mine[-60:]))
+
+
 def ok(name, good, detail=''):
     print(('PASS ' if good else 'FAIL ') + name, detail, flush=True)
     if not good:
-        shot('failed')
-        raise SystemExit(1)
+        fail(name)
 
 
 def sms(text, sender='127'):
@@ -125,8 +130,12 @@ def daily(words, wait=100):
         if hits:
             return hits[0]
         time.sleep(1)
-    shot('failed')
-    raise SystemExit(f'no message {words!r}; shown: {told()}; now {sh("date")}')
+    fail(f'no message {words!r}; shown: {told()}; now {sh("date")}')
+
+
+def stored(where):
+    """How many payments the app has, read from its database without the app."""
+    return int(sh(f'sqlite3 /data/data/{APP}/databases/santimmap.db "SELECT count(*) FROM txs WHERE {where}"').strip() or 0)
 
 
 def alarm():
@@ -203,9 +212,9 @@ ok('it comes once a day, also when the clock is set back', again == first and su
 clock('22:10:00')
 sms(paid(2, '50.00', '850.00'))
 end = time.time() + 90
-while time.time() < end and not any('50 birr' in n[0] for n in told()):
+while time.time() < end and stored('amount = 5000') == 0:
     time.sleep(2)
-ok('a payment is read while the app is closed', any('50 birr' in n[0] for n in told()), str(told()))
+ok('a payment is read while the app is closed', stored('amount = 5000') == 1, f"{stored('1')} payments stored")
 
 # The phone is off at 21:30 and starts later.
 adb('reboot')
@@ -223,7 +232,7 @@ sms(paid(3, '30.00', '820.00'))
 time.sleep(25)
 clock('22:05:00')
 missed = daily("You've spent 30 ETB today.", 150)
-ok('an evening that was missed is told the same evening', True, f'seen at {sh("date +%H:%M:%S").strip()}')
+ok('an evening that was missed is told the same evening', missed[0].startswith("You've spent 30"), f'seen at {sh("date +%H:%M:%S").strip()}')
 
 # Hiding all accounts also hides the daily message.
 sh(f'am start -W -n {APP}/.MainActivity')
@@ -245,11 +254,13 @@ pages = int(sh(f'stat -c %s {db}')) // 4096
 sh(f'dd if=/dev/urandom of={db} bs=4096 seek=2 count=1 conv=notrunc')
 sh(f'am start -W -n {APP}/.MainActivity')
 time.sleep(6)
+saved = stored('1')
 files = sh(f'ls /data/data/{APP}/databases')
-ok('a damaged file is kept and replaced', 'santimmap.db.damaged' in files and 'santimmap.db\n' in files, f'{pages} pages: ' + files.replace('\n', ' '))
+ok('a damaged file is kept and replaced', 'santimmap.db.damaged' in files and 'santimmap.db\n' in files, f'{pages} pages, {saved} payments: ' + files.replace('\n', ' '))
 seen = words()
 ok('the app opens with a damaged file', 'All accounts' in seen or 'Read my bank messages' in seen, seen.replace('\n', ' | '))
 shot('06-damaged')
+ok('the payments are there again', saved == 3, str(saved))
 
 crash = [x for x in sh('logcat -d -b crash', check=False).splitlines() if APP in x]
 ok('nothing crashed', not crash, '\n'.join(crash))
