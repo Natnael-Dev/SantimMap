@@ -122,7 +122,7 @@ extension StoreText on Store {
   String cat(String? id) => id == null ? t('unsorted') : customCats.where((c) => c.id == id).firstOrNull?.name ?? t(id);
   Color catColor(String? id) => _colors[id] ?? (incomeCats.contains(id) ? const Color(0xFF7ED9A2) : Color(customCats.where((c) => c.id == id).firstOrNull?.color ?? 0xFFC9CBD3));
   IconData catIcon(String? id) => _icons[id] ?? (id == null ? Icons.question_mark_rounded : Icons.sell_rounded);
-  String hid(String v) => hideMoney ? '••••' : v;
+  String hid(String v, bool hidden) => hidden ? '••••' : v;
   String title(Tx x) => x.party ?? (x.cat != null ? cat(x.cat) : t(x.isIn ? 'gotNew' : 'spentNew'));
   String accountName(Account a) => a.name ?? (a.bank == null ? t('cash') : a.bank!.label);
   String day(DateTime d) {
@@ -162,9 +162,9 @@ class _Light extends CustomPainter {
     void glow(Offset at, double r, Color color) =>
         c.drawRect(all, Paint()..shader = RadialGradient(colors: [color, color.withValues(alpha: 0)]).createShader(Rect.fromCircle(center: at, radius: r)));
     final turn = HSLColor.fromColor(l.accent), near = turn.withHue((turn.hue + 330) % 360).toColor();
-    glow(Offset(s.width * .1, s.height * .04), s.width * 1.05, l.accent.withValues(alpha: l.dark ? .34 : .85));
-    glow(Offset(s.width * 1.05, s.height * .42), s.width * .85, near.withValues(alpha: l.dark ? .20 : .36));
-    glow(Offset(s.width * .05, s.height * .95), s.width * .9, l.accent.withValues(alpha: l.dark ? .16 : .42));
+    glow(Offset(s.width * .1, s.height * .04), s.width * 1.05, l.accent.withValues(alpha: l.dark ? .24 : .55));
+    glow(Offset(s.width * 1.05, s.height * .42), s.width * .85, near.withValues(alpha: l.dark ? .12 : .20));
+    glow(Offset(s.width * .05, s.height * .95), s.width * .9, l.accent.withValues(alpha: l.dark ? .10 : .24));
   }
 
   @override
@@ -204,17 +204,19 @@ class Frost extends StatelessWidget {
 
 /// An amount with its direction shown three ways: arrow, sign and colour.
 class Money extends StatelessWidget {
-  const Money(this.santim, {super.key, required this.isIn, this.size = 16, this.light = false});
+  const Money(this.santim, {super.key, required this.isIn, required this.hidden, this.size = 16});
   final int santim;
-  final bool isIn, light;
+
+  /// Asked for every time, so that no page can forget about hidden amounts.
+  final bool isIn, hidden;
   final double size;
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c), l = Look.of(c);
-    final color = light ? (isIn ? const Color(0xFFA6F0C2) : const Color(0xFFFFC2B8)) : (isIn ? l.moneyIn : l.moneyOut);
+    final color = isIn ? l.moneyIn : l.moneyOut;
     final sign = santim == 0 ? '' : (isIn ? '+' : '−');
     return Semantics(
-      label: '${s.t(isIn ? 'in' : 'out')} ${s.hideMoney ? '' : '${fmt(santim)} ${s.t('birr')}'}',
+      label: '${s.t(isIn ? 'in' : 'out')} ${hidden ? s.t('hidden') : '${fmt(santim)} ${s.t('birr')}'}',
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -226,7 +228,7 @@ class Money extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
-                s.hideMoney ? '••••' : '$sign${fmt(santim)}',
+                hidden ? '••••' : '$sign${fmt(santim)}',
                 maxLines: 1,
                 style: figures(size, weight: FontWeight.w700, color: color),
               ),
@@ -351,8 +353,9 @@ class Line extends StatelessWidget {
 
 /// Money in and money out side by side.
 class InOut extends StatelessWidget {
-  const InOut(this.sums, {super.key, this.size = 19});
+  const InOut(this.sums, {super.key, required this.hidden, this.size = 19});
   final Sums sums;
+  final bool hidden;
   final double size;
   @override
   Widget build(BuildContext c) {
@@ -366,7 +369,7 @@ class InOut extends StatelessWidget {
             style: TextStyle(color: l.soft, fontSize: 13, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 2),
-          Money(v, isIn: isIn, size: size),
+          Money(v, isIn: isIn, size: size, hidden: hidden),
         ],
       ),
     );
@@ -742,8 +745,9 @@ class Item extends StatelessWidget {
 
 /// A second-level page with a round back button.
 class SubPage extends StatelessWidget {
-  const SubPage({super.key, required this.title, required this.children, this.bottom});
+  const SubPage({super.key, required this.title, required this.children, this.bottom, this.action});
   final String title;
+  final Widget? action;
   final List<Widget> children;
   final Widget? bottom;
   @override
@@ -760,6 +764,7 @@ class SubPage extends StatelessWidget {
                   GlassButton(Icons.arrow_back_ios_new_rounded, StoreScope.of(c).t('back'), () => Navigator.maybePop(c)),
                   const SizedBox(width: 14),
                   Expanded(child: Heading(title, size: 24)),
+                  ?action,
                 ],
               ),
             ),
@@ -772,6 +777,48 @@ class SubPage extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Shows or hides some amounts. While the switch for all accounts hides
+/// everything, one eye alone cannot show its amounts, so it says why.
+class Eye extends StatelessWidget {
+  const Eye({super.key, required this.shut, required this.onTap, this.name, this.round = false, this.color, this.all = false});
+
+  /// True when the amounts are hidden.
+  final bool shut;
+  final VoidCallback onTap;
+
+  /// What it belongs to, for a screen reader: "CBE", "This week".
+  final String? name;
+
+  /// True for the switch for all accounts itself.
+  final bool all;
+  final bool round;
+  final Color? color;
+  @override
+  Widget build(BuildContext c) {
+    final s = StoreScope.of(c), off = shut || s.hideMoney;
+    final tip = '${s.t(off ? 'show' : 'hide')}${name == null ? '' : ': $name'}', icon = off ? Icons.visibility_off_rounded : Icons.visibility_rounded;
+    void tap() {
+      if (all || !s.hideMoney) return onTap();
+      ScaffoldMessenger.of(c)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(s.t('allHidden')),
+            action: SnackBarAction(label: s.t('showAllNow'), textColor: const Color(0xFFFFCF24), onPressed: () => s.set('hide', '0')),
+          ),
+        );
+    }
+
+    return round
+        ? GlassButton(icon, tip, tap)
+        : IconButton(
+            tooltip: tip,
+            onPressed: tap,
+            icon: Icon(icon, size: 21, color: color ?? Look.of(c).ink),
+          );
+  }
 }
 
 /// Room kept free under a list for the floating tab bar.

@@ -45,7 +45,10 @@ class _ActivityPageState extends State<ActivityPage> {
         if ((when == null || when.contains(t.at)) &&
             (isIn == null || t.isIn == isIn) &&
             (cat == null || (!t.isIn && (t.cat ?? 'unsorted') == cat)) &&
-            (want.isEmpty || '${s.title(t)} ${s.cat(t.cat)} ${t.note ?? ''} ${t.ref ?? ''} ${fmt(t.amount)} ${fmt(t.total)}'.toLowerCase().contains(want)))
+            (want.isEmpty ||
+                '${s.title(t)} ${s.cat(t.cat)} ${t.note ?? ''} ${t.ref ?? ''} ${s.hidesAccount(t.accountId) ? '' : '${fmt(t.amount)} ${fmt(t.total)}'}'.toLowerCase().contains(
+                  want,
+                )))
           t,
     ];
     final days = <List<Tx>>[];
@@ -54,13 +57,21 @@ class _ActivityPageState extends State<ActivityPage> {
       days.last.add(t);
     }
     final all = Sums(list), net = all.income - all.spent;
+    final view = want.isNotEmpty
+        ? null
+        : switch (cat == null ? span : 'month') {
+            'week' => 'hideWeek',
+            'month' => 'hideMonth',
+            _ => null,
+          };
+    final viewShut = (view == 'hideWeek' && s.hideWeek) || (view == 'hideMonth' && s.hideMonth), masked = viewShut || s.hidesSum(all);
     final top = [
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 16, 12),
         child: Row(
           children: [
             Expanded(child: Heading(s.t('Activity'))),
-            GlassButton(s.hideMoney ? Icons.visibility_off_rounded : Icons.visibility_rounded, s.t(s.hideMoney ? 'show' : 'hide'), () => s.set('hide', s.hideMoney ? '0' : '1')),
+            Eye(round: true, all: true, shut: s.hideMoney, name: s.t('allMoney'), onTap: () => s.set('hide', s.hideMoney ? '0' : '1')),
           ],
         ),
       ),
@@ -107,8 +118,19 @@ class _ActivityPageState extends State<ActivityPage> {
         Paper(
           key: const ValueKey('total'),
           title: s.t('total'),
-          trailing: Text('${list.length} ${s.t('payments')}', style: TextStyle(color: l.soft, fontSize: 14)),
-          children: [InOut(all, size: 22), const Hair(), Line(s.t('net'), s.hid(fmtSigned(net)), strong: true)],
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${list.length} ${s.t('payments')}', style: TextStyle(color: l.soft, fontSize: 14)),
+              if (view != null) Eye(shut: viewShut, name: s.t(view == 'hideWeek' ? 'thisWeek' : 'thisMonth'), onTap: () => s.set(view, viewShut ? '0' : '1')),
+            ],
+          ),
+          children: [
+            InOut(all, size: 22, hidden: masked),
+            const Hair(),
+            Line(s.t('net'), s.hid(fmtSigned(net), masked), strong: true),
+            if (masked && !viewShut && !s.hideMoney) Text(s.t('partHidden'), style: TextStyle(color: l.soft, fontSize: 13)),
+          ],
         ),
     ];
     return ListView.builder(
@@ -120,7 +142,11 @@ class _ActivityPageState extends State<ActivityPage> {
         return Paper(
           key: ValueKey(day.first.at.toString().substring(0, 10)),
           title: s.day(day.first.at),
-          children: [InOut(Sums(day)), const Hair(), for (final t in day) TxRow(t)],
+          children: [
+            InOut(Sums(day), hidden: s.hidesSum(Sums(day))),
+            const Hair(),
+            for (final t in day) TxRow(t),
+          ],
         );
       },
     );

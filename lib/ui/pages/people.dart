@@ -33,7 +33,7 @@ class PeoplePage extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
-                  if (p.value != 0) Money(p.value.abs(), isIn: p.value > 0, size: 20),
+                  if (p.value != 0) Money(p.value.abs(), isIn: p.value > 0, size: 20, hidden: s.hideMoney),
                 ],
               ),
               for (final d in s.debts.where((d) => d.person == p.key))
@@ -42,10 +42,10 @@ class PeoplePage extends StatelessWidget {
                     Expanded(
                       child: Text('${s.day(d.at)}${d.note == null ? '' : ', ${d.note}'}', style: TextStyle(color: Look.of(c).soft, fontSize: 14)),
                     ),
-                    Text(s.hideMoney ? '••••' : fmtSigned(d.amount), style: figures(13)),
+                    Text(s.hid(fmtSigned(d.amount), s.hideMoney), style: figures(13)),
                     IconButton(
                       tooltip: s.t('del'),
-                      onPressed: () async => await confirmBox(c, s.t('del'), '${p.key}, ${fmt(d.amount)} ${s.t('birr')}', s.t('del')) ? s.removeDebt(d) : null,
+                      onPressed: () async => await confirmBox(c, s.t('del'), '${p.key}, ${s.hid(fmt(d.amount), s.hideMoney)} ${s.t('birr')}', s.t('del')) ? s.removeDebt(d) : null,
                       icon: const Icon(Icons.close_rounded, size: 18),
                     ),
                   ],

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 
@@ -18,6 +19,7 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   late bool shut = StoreScope.read(context).lock;
   bool asking = false;
   DateTime? away;
+  bool own = false; // True when the app itself opened what is on screen now.
 
   Store get s => StoreScope.read(context);
 
@@ -49,11 +51,16 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused && !s.outside) away ??= s.now();
+    if (state == AppLifecycleState.paused && away == null) {
+      away = s.now();
+      own = s.outside;
+    }
     if (state == AppLifecycleState.resumed) {
-      final gone = away == null ? -1 : s.now().difference(away!).inSeconds;
+      final gone = away == null ? 0 : s.now().difference(away!).inSeconds;
+      // The file picker gets five minutes. A clock that was set back counts as long gone.
+      final late = away != null && (gone < 0 || gone >= (own ? max(300, s.lockAfter) : s.lockAfter));
       away = null;
-      if (s.lock && !asking && gone >= s.lockAfter) setState(() => shut = true);
+      if (s.lock && !asking && late) setState(() => shut = true);
       if (shut && !asking) ask();
       unawaited(s.sync());
     }
@@ -64,6 +71,8 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
     var ok = false;
     try {
       ok = await s.native.unlock(s.t('unlock'));
+    } catch (_) {
+      // It stays locked. The button asks again.
     } finally {
       asking = false;
       away = null; // Time spent on the phone's unlock screen is not time away.

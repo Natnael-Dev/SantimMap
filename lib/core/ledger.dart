@@ -3,6 +3,8 @@
 library;
 
 import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:sqflite/sqflite.dart';
@@ -91,8 +93,18 @@ class Debt {
   final String? note;
 }
 
+/// The database was written by a newer version of the app.
+class NewerData implements Exception {}
+
 const ledgerTables = ['accounts', 'txs', 'issues', 'seen', 'rules', 'debts', 'cats', 'kv'];
 const ledgerVersion = 1;
+
+/// How to raise a stored ledger by one version: the key is the version it
+/// reaches. To change a table, change [_schema], raise [ledgerVersion] and add
+/// the step here. All steps run in one transaction, after the file was copied,
+/// so a step that fails leaves the old ledger as it was.
+typedef Step = Future<void> Function(DatabaseExecutor d);
+const ledgerSteps = <int, Step>{};
 
 const _schema = [
   '''CREATE TABLE accounts(id INTEGER PRIMARY KEY, bank TEXT, digits TEXT NOT NULL DEFAULT '', name TEXT,
@@ -121,78 +133,260 @@ class Ledger {
   Ledger(this.db);
   final Database db;
 
-  static Future<Ledger> open(String path, {DatabaseFactory? factory}) async {
-    final db = await (factory ?? databaseFactory).openDatabase(
-      path,
-      options: OpenDatabaseOptions(
-        version: ledgerVersion,
-        onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
-        onCreate: (d, _) async {
-          for (final s in _schema) {
-            await d.execute(s);
+  /// Opens the ledger. With [repair], a damaged file is set aside, never deleted,
+  /// and everything that can still be read moves to a new one. The key
+  /// `recovered` then tells the person.
+  static Future<Ledger> open(String path, {DatabaseFactory? factory, int version = ledgerVersion, Map<int, Step> steps = ledgerSteps, bool repair = true}) async {
+    final f = factory ?? databaseFactory;
+    Database? db;
+    try {
+      final old = await _storedVersion(path);
+      if (old > version) throw NewerData();
+      if (old > 0 && old < version) await _copy(path, '$path.v$old');
+      db = await _connect(f, path, version, steps);
+      final state = (await db.rawQuery('PRAGMA quick_check(1)')).first.values.first;
+      if (state != 'ok') throw const _Damaged();
+      return Ledger(db);
+    } on Exception catch (e) {
+      if (!repair || !_isDamage(e)) rethrow;
+      try {
+        await db?.close();
+      } on Exception {
+        // It cannot be closed cleanly. It is moved away next.
+      }
+    }
+    var aside = '$path.damaged';
+    for (var n = 2; File(aside).existsSync(); n++) {
+      aside = '$path.damaged$n';
+    }
+    for (final end in _parts) {
+      if (File('$path$end').existsSync()) await File('$path$end').rename('$aside$end');
+    }
+    final fresh = Ledger(await _connect(f, path, version, steps));
+    await fresh._salvage(f, aside);
+    return fresh;
+  }
+
+  static Future<Database> _connect(DatabaseFactory f, String path, int version, Map<int, Step> steps) => f.openDatabase(
+    path,
+    options: OpenDatabaseOptions(
+      version: version,
+      onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
+      onCreate: (d, _) async {
+        for (final s in _schema) {
+          await d.execute(s);
+        }
+        await d.insert('accounts', _cashRow);
+      },
+      onUpgrade: (d, from, to) async {
+        for (var v = from + 1; v <= to; v++) {
+          await (steps[v] ?? (throw StateError('no step to version $v')))(d);
+        }
+      },
+    ),
+  );
+
+  static const _cashRow = {'bank': null, 'digits': 'cash', 'name': null};
+  static const _parts = ['', '-wal', '-shm', '-journal'];
+
+  static bool _isDamage(Exception e) {
+    if (e is _Damaged) return true;
+    final t = '$e'.toLowerCase();
+    return e is DatabaseException && (t.contains('malformed') || t.contains('not a database') || t.contains('corrupt'));
+  }
+
+  /// The version is in the file's first page, so it is known before opening.
+  static Future<int> _storedVersion(String path) async {
+    final file = File(path);
+    if (!file.existsSync() || await file.length() < 100) return 0;
+    final r = await file.open();
+    try {
+      final head = await r.read(64);
+      return latin1.decode(head.sublist(0, 15)) == 'SQLite format 3' ? ByteData.sublistView(head).getUint32(60) : 0;
+    } finally {
+      await r.close();
+    }
+  }
+
+  static Future<void> _copy(String from, String to) async {
+    for (final end in ['', '-wal']) {
+      if (File('$from$end').existsSync()) await File('$from$end').copy('$to$end');
+    }
+  }
+
+  /// Takes every row that can still be read out of a damaged file.
+  Future<void> _salvage(DatabaseFactory f, String path) async {
+    Database? old;
+    final got = <String, List<Map<String, Object?>>>{};
+    try {
+      old = await f.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+      for (final n in ledgerTables) {
+        if (n != 'seen') got[n] = await _readable(old, n);
+      }
+    } on Exception {
+      // Nothing can be read. The messages in the phone's inbox still can.
+    } finally {
+      try {
+        await old?.close();
+      } on Exception {
+        // The damaged file stays where it is.
+      }
+    }
+    await db.transaction((t) async {
+      Future<bool> put(String n, Map<String, Object?> r) async {
+        try {
+          return await t.insert(n, r, conflictAlgorithm: ConflictAlgorithm.ignore) >= 0;
+        } on DatabaseException {
+          return false;
+        }
+      }
+
+      if (got['accounts']?.any((r) => r['bank'] == null) ?? false) await t.delete('accounts');
+      for (final n in ['accounts', 'cats', 'rules', 'debts', 'kv']) {
+        for (final r in got[n] ?? const []) {
+          await put(n, r);
+        }
+      }
+      final ids = {for (final r in await t.query('accounts')) r['id']};
+      // A payment without its account is left out here and read again from its message.
+      for (final n in ['txs', 'issues']) {
+        for (final r in got[n] ?? const <Map<String, Object?>>[]) {
+          if (n == 'txs' && !ids.contains(r['account_id'])) continue;
+          if (await put(n, r) && r['sms_key'] != null) {
+            await put('seen', {'sms_key': r['sms_key'], 'text_key': _hash('${r['bank']}\n${r['body']}'), 'at': n == 'txs' ? r['seq'] : r['at']});
           }
-          await d.insert('accounts', {'bank': null, 'digits': 'cash', 'name': null});
-        },
-      ),
-    );
-    return Ledger(db);
+        }
+      }
+      await t.delete('kv', where: "k = 'cursor'");
+      await t.insert('kv', {'k': 'recovered', 'v': '1'}, conflictAlgorithm: ConflictAlgorithm.replace);
+    });
+  }
+
+  static Future<List<Map<String, Object?>>> _readable(Database d, String table) async {
+    final key = switch (table) {
+      'rules' => 'party',
+      'cats' => 'id',
+      'kv' => 'k',
+      _ => 'id',
+    };
+    final rows = <Object, Map<String, Object?>>{};
+    // From the start and from the end, so one bad page in the middle costs little.
+    for (final (order, sign) in [('ASC', '>'), ('DESC', '<')]) {
+      Object? last;
+      var size = 50;
+      while (true) {
+        try {
+          final part = await d.query(table, where: last == null ? null : '$key $sign ?', whereArgs: last == null ? null : [last], orderBy: '$key $order', limit: size);
+          if (part.isEmpty) return rows.values.toList();
+          for (final r in part) {
+            rows[r[key]!] = r;
+          }
+          last = part.last[key];
+        } on DatabaseException {
+          if (size == 1) break;
+          size = 1;
+        }
+      }
+    }
+    return rows.values.toList();
   }
 
   /// Adds the messages that are payments and returns how many were new.
-  Future<int> ingest(List<RawSms> messages, {Map<String, Bank> extraSenders = const {}}) async {
-    final list = [...messages]..sort((a, b) => a.at.compareTo(b.at));
-    return db.transaction((t) async {
-      final rules = {for (final r in await t.query('rules')) r['party'] as String: r['cat'] as String};
-      var added = 0;
-      for (final m in list) {
-        final bank = bankForSender(m.sender, extraSenders);
-        if (bank == null || m.body.trim().isEmpty) continue;
-        final text = _hash('${bank.name}\n${m.body.trim()}');
-        final key = _hash('$text\n${m.at}');
-        if ((await t.query('seen', where: 'sms_key = ?', whereArgs: [key])).isNotEmpty) continue;
-        // The network sometimes delivers one message twice, minutes apart.
-        final copy = await t.query('seen', where: 'text_key = ? AND at BETWEEN ? AND ?', whereArgs: [text, m.at - 600000, m.at + 600000], limit: 1);
-        await t.insert('seen', {'sms_key': key, 'text_key': text, 'at': m.at});
-        if (copy.isNotEmpty) continue;
+  Future<int> ingest(List<RawSms> messages, {Map<String, Bank> extraSenders = const {}}) =>
+      messages.isEmpty ? Future.value(0) : db.transaction((t) => _ingest(t, messages, extraSenders));
 
-        final at = DateTime.fromMillisecondsSinceEpoch(m.at);
-        switch (parseSms(bank, m.body, at)) {
-          case Ignored():
-            break;
-          case Unclear u:
-            await _issue(t, key, bank, m, u.reason, u.amount, u.balance);
-          case Payment p:
-            if (p.ref != null) {
-              final same = await t.query('txs', where: 'bank = ? AND is_in = ? AND ref = ?', whereArgs: [bank.name, p.isIn ? 1 : 0, p.ref]);
-              if (same.isNotEmpty) {
-                if (same.first['amount'] != p.amount) await _issue(t, key, bank, m, 'sameRef', p.amount, p.balance);
+  Future<int> _ingest(Transaction t, List<RawSms> messages, Map<String, Bank> extraSenders) async {
+    final list = [...messages]..sort((a, b) => a.at.compareTo(b.at));
+    final rules = {for (final r in await t.query('rules')) r['party'] as String: r['cat'] as String};
+    // One question for all messages, not one for each.
+    final keys = <String>{}, texts = <String, List<int>>{};
+    for (final r in await t.query('seen', where: 'at BETWEEN ? AND ?', whereArgs: [list.first.at - _again, list.last.at + _again])) {
+      keys.add(r['sms_key'] as String);
+      texts.putIfAbsent(r['text_key'] as String, () => []).add(r['at'] as int);
+    }
+    var added = 0;
+    for (final m in list) {
+      final bank = bankForSender(m.sender, extraSenders);
+      if (bank == null || m.body.trim().isEmpty) continue;
+      final text = _hash('${bank.name}\n${m.body.trim()}');
+      final key = _hash('$text\n${m.at}');
+      if (!keys.add(key)) continue;
+      final near = texts.putIfAbsent(text, () => []), copy = near.any((x) => (x - m.at).abs() <= _again);
+      near.add(m.at);
+      await t.insert('seen', {'sms_key': key, 'text_key': text, 'at': m.at});
+
+      final at = DateTime.fromMillisecondsSinceEpoch(m.at);
+      switch (parseSms(bank, m.body, at)) {
+        case Ignored():
+          break;
+        case Unclear u:
+          // The question about the first copy is enough when the balance shows it is one event.
+          if (!copy || u.balance == null) await _issue(t, key, bank, m, u.reason, u.amount, u.balance);
+        case Payment p:
+          if (copy) {
+            switch (await _twice(t, bank, m, p)) {
+              case true:
+                break; // The bank's own balance proves a second payment.
+              case false:
                 continue;
-              }
+              case null:
+                await _issue(t, key, bank, m, 'repeat', p.total, p.balance);
+                continue;
             }
-            final (acc, sure) = await _account(t, bank, p.account);
-            await t.insert('txs', {
-              'account_id': acc,
-              'bank': bank.name,
-              'at': (p.at ?? at).millisecondsSinceEpoch,
-              'seq': m.at,
-              'is_in': p.isIn ? 1 : 0,
-              'amount': p.amount,
-              'fee': p.isIn ? 0 : p.fee,
-              'balance': sure ? p.balance : null,
-              'party': p.party,
-              'ref': p.ref,
-              'link': p.link,
-              'body': m.body.trim(),
-              'cat': (p.party == null || p.isIn ? null : rules[partyKey(p.party!)]) ?? p.category,
-              'warning': sure ? p.warning : 'balance',
-              'known': p.known ? 1 : 0,
-              'sms_key': key,
-            });
-            added++;
-        }
+          }
+          if (p.ref != null) {
+            final same = await t.query('txs', where: 'bank = ? AND is_in = ? AND ref = ?', whereArgs: [bank.name, p.isIn ? 1 : 0, p.ref]);
+            if (same.isNotEmpty) {
+              final old = same.first, other = old['balance'] != null && p.balance != null && old['balance'] != p.balance;
+              if (old['amount'] != p.amount) {
+                await _issue(t, key, bank, m, 'sameRef', p.amount, p.balance);
+              } else if (other) {
+                await _issue(t, key, bank, m, 'repeat', p.total, p.balance);
+              }
+              continue;
+            }
+          }
+          final (acc, sure) = await _account(t, bank, p.account);
+          await t.insert('txs', {
+            'account_id': acc,
+            'bank': bank.name,
+            'at': (p.at ?? at).millisecondsSinceEpoch,
+            'seq': m.at,
+            'is_in': p.isIn ? 1 : 0,
+            'amount': p.amount,
+            'fee': p.isIn ? 0 : p.fee,
+            'balance': sure ? p.balance : null,
+            'party': p.party,
+            'ref': p.ref,
+            'link': p.link,
+            'body': m.body.trim(),
+            'cat': (p.party == null || p.isIn ? null : rules[partyKey(p.party!)]) ?? p.category,
+            'warning': sure ? p.warning : 'balance',
+            'known': p.known ? 1 : 0,
+            'sms_key': key,
+          });
+          added++;
       }
-      return added;
-    });
+    }
+    return added;
+  }
+
+  /// The network sometimes delivers one message twice, minutes apart.
+  static const _again = 600000;
+
+  /// The same words came twice within minutes. True: a second payment. False: the
+  /// same message delivered again. Null: the message cannot tell, so ask.
+  Future<bool?> _twice(Transaction t, Bank bank, RawSms m, Payment p) async {
+    if (p.ref != null) return false;
+    if (p.balance == null) return RegExp(r'\d:\d\d:\d\d').hasMatch(m.body) ? false : null;
+    final before = await t.query(
+      'txs',
+      where: 'bank = ? AND seq < ? AND balance IS NOT NULL AND account_id IN (SELECT id FROM accounts WHERE bank = ? AND (? IS NULL OR digits = ?))',
+      whereArgs: [bank.name, m.at, bank.name, p.account, p.account],
+      orderBy: 'seq DESC, id DESC',
+      limit: 1,
+    );
+    return before.isNotEmpty && (before.first['balance'] as int) + (p.isIn ? p.amount : -p.total) == p.balance;
   }
 
   Future<void> _issue(Transaction t, String key, Bank b, RawSms m, String reason, int? amount, int? balance) => t.insert('issues', {
@@ -228,37 +422,50 @@ class Ledger {
   /// The reading rules got better, so messages that were passed over may be read
   /// again, and open questions the app can now answer itself become payments.
   /// Payments and the person's own answers stay as they are.
-  Future<void> readAgain() async {
-    final clear = [
-      for (final i in await issues())
-        if (parseSms(i.bank, i.body, i.at) is! Unclear) i,
-    ];
-    await db.transaction((t) async {
-      for (final i in clear) {
-        await t.delete('issues', where: 'id = ?', whereArgs: [i.id]);
-      }
-      await t.delete('seen', where: 'sms_key NOT IN (SELECT sms_key FROM txs WHERE sms_key IS NOT NULL) AND sms_key NOT IN (SELECT sms_key FROM issues)');
-    });
-    await ingest([for (final i in clear) RawSms(i.bank.senders.first, i.body, i.at.millisecondsSinceEpoch)]);
+  Future<void> readAgain() => db.transaction((t) async {
+    final clear = <RawSms>[];
+    for (final i in await issues(t)) {
+      if (i.reason == 'repeat' || i.reason == 'sameRef' || parseSms(i.bank, i.body, i.at) is Unclear) continue;
+      await t.delete('issues', where: 'id = ?', whereArgs: [i.id]);
+      clear.add(RawSms(i.bank.senders.first, i.body, i.at.millisecondsSinceEpoch));
+    }
+    await t.delete('seen', where: 'sms_key NOT IN (SELECT sms_key FROM txs WHERE sms_key IS NOT NULL) AND sms_key NOT IN (SELECT sms_key FROM issues)');
+    if (clear.isNotEmpty) await _ingest(t, clear, const {});
+  });
+
+  /// Changes when anything in the database did, whoever wrote it.
+  Future<String> stamp() async {
+    final a = await db.rawQuery('SELECT total_changes() AS n'), b = await db.rawQuery('PRAGMA data_version');
+    return '${a.first.values.first}:${b.first.values.first}';
   }
 
-  Future<List<Account>> accounts() async => [for (final r in await db.query('accounts', orderBy: 'bank IS NULL, id')) Account(r)];
-  Future<List<Tx>> txs() async => [for (final r in await db.query('txs', orderBy: 'at DESC, seq DESC, id DESC')) Tx(r)];
-  Future<List<Issue>> issues() async => [for (final r in await db.query('issues', where: 'done = 0', orderBy: 'at DESC')) Issue(r)];
-  Future<List<Debt>> debts() async => [for (final r in await db.query('debts', orderBy: 'at DESC, id DESC')) Debt(r)];
+  /// Rows of a bank this version does not know are kept but not shown.
+  static bool _knownBank(Map<String, Object?> r) => r['bank'] == null || Bank.byName(r['bank'] as String) != null;
+
+  Future<List<Account>> accounts([DatabaseExecutor? d]) async => [
+    for (final r in await (d ?? db).query('accounts', orderBy: 'bank IS NULL, id'))
+      if (_knownBank(r)) Account(r),
+  ];
+  Future<List<Tx>> txs([DatabaseExecutor? d]) async => [for (final r in await (d ?? db).query('txs', orderBy: 'at DESC, seq DESC, id DESC')) Tx(r)];
+  Future<List<Issue>> issues([DatabaseExecutor? d]) async => [
+    for (final r in await (d ?? db).query('issues', where: 'done = 0', orderBy: 'at DESC'))
+      if (_knownBank(r)) Issue(r),
+  ];
+  Future<List<Debt>> debts([DatabaseExecutor? d]) async => [for (final r in await (d ?? db).query('debts', orderBy: 'at DESC, id DESC')) Debt(r)];
   Future<Map<String, String>> kv() async => {for (final r in await db.query('kv')) r['k'] as String: r['v'] as String};
   Future<void> put(String k, String v) => db.insert('kv', {'k': k, 'v': v}, conflictAlgorithm: ConflictAlgorithm.replace);
 
-  Future<int> addManual({required int accountId, required bool isIn, required int amount, String? cat, String? party, String? note, required DateTime at}) => db.insert('txs', {
-    'account_id': accountId,
-    'at': at.millisecondsSinceEpoch,
-    'seq': at.millisecondsSinceEpoch,
-    'is_in': isIn ? 1 : 0,
-    'amount': amount,
-    'cat': cat,
-    'party': party,
-    'note': note,
-  });
+  Future<int> addManual({required int accountId, required bool isIn, required int amount, String? cat, String? party, String? note, required DateTime at, int? seq}) =>
+      db.insert('txs', {
+        'account_id': accountId,
+        'at': at.millisecondsSinceEpoch,
+        'seq': seq ?? at.millisecondsSinceEpoch,
+        'is_in': isIn ? 1 : 0,
+        'amount': amount,
+        'cat': cat,
+        'party': party,
+        'note': note,
+      });
 
   Future<void> edit(int id, Map<String, Object?> values) => db.update('txs', values, where: 'id = ?', whereArgs: [id]);
 
@@ -285,15 +492,22 @@ class Ledger {
     });
   });
 
-  Future<void> learn(String party, String cat) => db.transaction((t) async {
-    await t.insert('rules', {'party': partyKey(party), 'cat': cat}, conflictAlgorithm: ConflictAlgorithm.replace);
-    for (final r in await t.query('txs', where: 'cat IS NULL AND is_in = 0')) {
+  /// Remembers [cat] for each name and sorts what is still unsorted. [id] is the
+  /// payment the choice was made on.
+  Future<void> learn(String party, String cat, {String? alsoParty, int? id}) => db.transaction((t) async {
+    final names = {partyKey(party), if (alsoParty != null) partyKey(alsoParty)};
+    for (final n in names) {
+      await t.insert('rules', {'party': n, 'cat': cat}, conflictAlgorithm: ConflictAlgorithm.replace);
+    }
+    if (id != null) await t.update('txs', {'cat': cat}, where: 'id = ?', whereArgs: [id]);
+    for (final r in await t.query('txs', columns: ['id', 'user_party', 'party'], where: 'cat IS NULL AND is_in = 0')) {
       final p = (r['user_party'] ?? r['party']) as String?;
-      if (p != null && partyKey(p) == partyKey(party)) {
-        await t.update('txs', {'cat': cat}, where: 'id = ?', whereArgs: [r['id']]);
-      }
+      if (p != null && names.contains(partyKey(p))) await t.update('txs', {'cat': cat}, where: 'id = ?', whereArgs: [r['id']]);
     }
   });
+
+  /// Both sides of a move between own accounts, together or not at all.
+  Future<void> joinPair(int from, int to) async => db.update('txs', {'cat': 'transfer'}, where: 'id IN (?, ?)', whereArgs: [from, to]);
 
   Future<Map<String, Object?>> export() async => {
     'app': 'santimmap',
@@ -303,29 +517,56 @@ class Ledger {
 
   /// Replaces everything, or changes nothing if any row is bad.
   Future<void> restore(Map<String, Object?> data) async {
-    if (data['app'] != 'santimmap' || data['version'] is! int || (data['version'] as int) > ledgerVersion) {
-      throw const FormatException('not a SantimMap backup');
+    final version = data['version'], tables = data['tables'];
+    if (data['app'] != 'santimmap' || version is! int || tables is! Map) throw const FormatException('not a SantimMap backup');
+    if (version > ledgerVersion) throw NewerData();
+    try {
+      await db.transaction((t) async {
+        await t.execute('PRAGMA defer_foreign_keys = ON');
+        for (final n in ledgerTables) {
+          await t.delete(n);
+        }
+        for (final n in ledgerTables) {
+          final names = {for (final c in await t.rawQuery('PRAGMA table_info($n)')) c['name']};
+          for (final r in tables[n] as List) {
+            final row = Map<String, Object?>.from(r as Map);
+            if (!names.containsAll(row.keys)) throw const FormatException('unknown column');
+            if (const {'accounts', 'txs', 'issues'}.contains(n) && !_knownBank(row)) throw NewerData();
+            await t.insert(n, row);
+          }
+        }
+        if ((await t.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) throw const FormatException('broken backup');
+        // Reading every row now means a wrong value cannot stop the app later.
+        await txs(t);
+        await issues(t);
+        await debts(t);
+        if (!(await accounts(t)).any((a) => a.bank == null)) await t.insert('accounts', _cashRow);
+        for (final r in [...await t.query('kv'), ...await t.query('cats'), ...await t.query('rules')]) {
+          if (r.entries.any((e) => e.key == 'color' ? e.value is! int : e.value is! String)) throw const FormatException('wrong value');
+        }
+      });
+    } on TypeError {
+      throw const FormatException('wrong value');
     }
-    final tables = data['tables'] as Map<String, Object?>;
+  }
+
+  /// Deletes everything, with the older copies and what is left inside the file.
+  Future<void> clear() async {
     await db.transaction((t) async {
       await t.execute('PRAGMA defer_foreign_keys = ON');
       for (final n in ledgerTables) {
         await t.delete(n);
       }
-      for (final n in ledgerTables) {
-        for (final r in tables[n] as List) {
-          await t.insert(n, Map<String, Object?>.from(r as Map));
-        }
-      }
-      if ((await t.rawQuery('PRAGMA foreign_key_check')).isNotEmpty) throw const FormatException('broken backup');
+      await t.insert('accounts', _cashRow);
     });
-  }
-
-  Future<void> clear() => db.transaction((t) async {
-    await t.execute('PRAGMA defer_foreign_keys = ON');
-    for (final n in ledgerTables) {
-      await t.delete(n);
+    await db.execute('VACUUM');
+    final own = File(db.path), copy = RegExp(r'\.(v\d+|damaged\d*)(-wal|-shm|-journal)?$');
+    for (final f in own.parent.listSync().whereType<File>()) {
+      if (f.path.startsWith('${own.path}.') && copy.hasMatch(f.path)) f.deleteSync();
     }
-    await t.insert('accounts', {'bank': null, 'digits': 'cash', 'name': null});
-  });
+  }
+}
+
+class _Damaged implements Exception {
+  const _Damaged();
 }

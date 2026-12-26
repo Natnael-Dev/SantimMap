@@ -3,6 +3,7 @@ import 'package:santimmap/core/money.dart';
 import 'package:santimmap/core/sms_parser.dart';
 
 import 'fixtures.dart';
+import 'support.dart';
 
 final at = DateTime(2026, 12, 24, 13);
 Payment pay(Bank b, String s) => parseSms(b, s, at) as Payment;
@@ -41,7 +42,7 @@ void main() {
     test('Telebirr package', () {
       final p = pay(Bank.telebirr, telebirrPackage);
       expect((p.isIn, p.amount, p.fee, p.balance, p.ref), (false, 1000, 0, 3550, 'EXA000MPL1'));
-      expect((p.at, p.party, p.category, p.warning, p.known), (DateTime(2026, 12, 24, 11, 20), 'Daily Birr 10 for 40Min +20 Min Night bonus', 'phone', null, true));
+      expect((p.at, p.party, p.category, p.warning, p.known), (eat(2026, 12, 24, 11, 20), 'Daily Birr 10 for 40Min +20 Min Night bonus', 'phone', null, true));
     });
   });
 

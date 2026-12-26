@@ -20,14 +20,34 @@ import io.flutter.plugin.common.MethodChannel
 class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
-        // The wait gives the messaging app time to store the message.
-        c.getSystemService(JobScheduler::class.java).schedule(
-            JobInfo.Builder(1, ComponentName(c, SyncJob::class.java)).setMinimumLatency(2000).setOverrideDeadline(20000).build())
+        SyncJob.plan(c)
     }
 }
 
 class SyncJob : JobService() {
+    companion object {
+        /** Both are only used on the main thread. */
+        private var running = false
+        private var again = false
+
+        fun plan(c: Context) {
+            // Planning the job anew would stop the one that is reading now.
+            if (running) {
+                again = true
+                return
+            }
+            // The wait gives the messaging app time to store the message.
+            c.getSystemService(JobScheduler::class.java).schedule(
+                JobInfo.Builder(1, ComponentName(c, SyncJob::class.java)).setMinimumLatency(2000).setOverrideDeadline(20000).build())
+        }
+    }
+
     private var run: Headless? = null
+
+    private fun ended(): Boolean {
+        running = false
+        return again.also { again = false }
+    }
 
     override fun onStartJob(p: JobParameters): Boolean {
         MainActivity.live?.let {
@@ -35,12 +55,18 @@ class SyncJob : JobService() {
             return false
         }
         if (!Shared.canRead(this)) return false
-        run = Headless(applicationContext, "backgroundSync") { jobFinished(p, false) }
+        running = true
+        run = Headless(applicationContext, "backgroundSync") {
+            val more = ended()
+            jobFinished(p, false)
+            if (more) plan(applicationContext)
+        }
         return true
     }
 
     override fun onStopJob(p: JobParameters): Boolean {
         run?.stop()
+        ended()
         return true
     }
 }

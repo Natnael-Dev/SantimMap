@@ -9,7 +9,6 @@ import 'package:santimmap/core/backup.dart';
 import 'package:santimmap/core/calendar.dart';
 import 'package:santimmap/core/ledger.dart';
 import 'package:santimmap/core/money.dart';
-import 'package:santimmap/core/native.dart';
 import 'package:santimmap/core/version.dart';
 import 'package:santimmap/core/sms_parser.dart';
 import 'package:santimmap/core/store.dart';
@@ -19,67 +18,9 @@ import 'package:santimmap/ui/bank_card.dart';
 import 'package:santimmap/ui/kit.dart';
 import 'package:santimmap/ui/notices.dart';
 import 'package:santimmap/ui/tx_sheet.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'fixtures.dart';
-
-final now = DateTime(2026, 12, 25, 14, 20);
-
-class FakeNative extends Native {
-  List<RawSms> inbox = [];
-  bool allowed = false, grant = true, unlocks = true, deviceLock = true;
-  Uint8List? file;
-  String? fileName;
-  @override
-  Future<bool> canReadSms() async => allowed;
-  @override
-  Future<bool> askSms() async => allowed = grant;
-  @override
-  Future<bool> askNotify() async => true;
-  @override
-  Future<void> openSettings() async {}
-  @override
-  Future<List<RawSms>> readInbox(List<String> senders, int since) async => [
-    for (final m in inbox)
-      if (m.at >= since && senders.contains(normalSender(m.sender))) m,
-  ];
-  @override
-  Future<List<Sender>> senders() async => [
-    (name: 'CBE', count: 12, last: ms(25, 12)),
-    (name: '127', count: 4, last: ms(24, 12)),
-    (name: 'CBE Alerts', count: 1, last: ms(20, 12)),
-    (name: 'Shop', count: 3, last: ms(20, 12)),
-  ];
-  final told = <(String, String, String)>[];
-  @override
-  Future<void> notify(String title, String text, {String kind = 'payments'}) async => told.add((kind, title, text));
-  (bool, int)? plan;
-  @override
-  Future<void> setDaily(bool on, int minutes) async => plan = (on, minutes);
-  @override
-  Future<bool> saveFile(String name, Uint8List bytes) async {
-    file = bytes;
-    fileName = name;
-    return true;
-  }
-
-  @override
-  Future<Uint8List?> openFile() async => file;
-  @override
-  Future<bool> hasDeviceLock() async => deviceLock;
-  @override
-  Future<bool> unlock(String title) async => unlocks;
-  @override
-  Future<void> setPrivate(bool on) async {}
-  @override
-  Future<void> openLink(String url) async => links.add(url);
-  final links = <String>[];
-  @override
-  Future<void> setWidget(String income, String spent) async => widget = (income, spent);
-  (String, String)? widget;
-}
-
-int ms(int d, int h, [int m = 0]) => DateTime(2026, 12, d, h, m).millisecondsSinceEpoch;
+import 'support.dart';
 
 /// Invented messages that follow the bank layouts, for a believable month.
 List<RawSms> month() {
@@ -103,14 +44,6 @@ List<RawSms> month() {
     RawSms('Awash Bank', awashSurvey, ms(25, 10, 6)),
     RawSms('CBE', cbe(4, '150.00', 'Example Person Two', '16,487.56', '150.61'), ms(25, 12, 14)),
   ];
-}
-
-Future<Store> openStore(FakeNative n) async {
-  sqfliteFfiInit();
-  final l = await Ledger.open('${Directory.systemTemp.createTempSync('santimmap').path}/t.db', factory: databaseFactoryFfiNoIsolate);
-  final s = Store(l, n, clock: () => now);
-  await s.load();
-  return s;
 }
 
 final shots = Platform.environment['SHOTS'];
@@ -203,7 +136,7 @@ void main() {
     await tap(t, find.text('Continue'));
     expect(find.text('Budget'), findsOneWidget);
     expect(s.lock, isTrue, reason: 'locked by default when the phone has a lock');
-    expect(native.plan, (true, 18 * 60), reason: 'daily message on by default');
+    expect(native.plan, (true, 21 * 60 + 30), reason: 'daily message on by default');
     expect(s.txs.length, 7);
     await shot(t, '02-home');
     await end(t);
@@ -516,14 +449,18 @@ void main() {
     await start(t, kv: {'limit': '2000000'});
     await t.runAsync(() => sendDaily(s));
     expect(native.told.single.$1, 'daily');
-    expect(native.told.single.$2, 'Spent today: 246.24 birr');
-    expect(native.told.single.$3, contains('This week: 256.24 birr'));
+    expect((native.told.single.$2, native.told.single.$3), ("You've spent 246.24 ETB today.", ''), reason: 'no income, week, month or budget');
     native.told.clear();
     await t.runAsync(() async {
+      await sendDaily(s);
+      expect(native.told, isEmpty, reason: 'once a day');
+      await s.set('dailyTold', '');
       await s.set('hide', '1');
       await sendDaily(s);
+      expect(native.told, hasLength(1));
       expect('${native.told}', isNot(contains(RegExp(r'\d'))));
       native.told.clear();
+      await s.set('dailyTold', '');
       await s.set('daily', '0');
       await sendDaily(s);
       expect(native.told, isEmpty);
@@ -539,11 +476,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Time to check for a new version'), findsOneWidget);
     await shot(t, '17-update');
-    await t.runAsync(() async {
-      await sendDaily(s);
-      await sendDaily(s);
-    });
-    expect(native.told.map((x) => x.$3.contains('new version')), [true, false], reason: 'the daily message says it once');
+    await t.runAsync(() => sendDaily(s));
+    expect('${native.told}', isNot(contains('version')), reason: 'the daily message tells spending only');
     await tap(t, find.text('Check now'));
     expect(native.links.single, 'https://natnael-dev.github.io/SantimMap/update/#v=$appVersion&file=arm64&lang=en');
     await t.pumpAndSettle();

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'support.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:santimmap/core/sms_parser.dart';
 
@@ -141,8 +143,8 @@ void main() {
 
   test('times with a short year or a written month', () {
     DateTime? when(Bank b, String s) => (parseSms(b, s, at) as Payment).at;
-    expect(when(Bank.mpesa, 'you have paid 5.00 Birr to Shop on 23/12/26 at 02:15 PM. Transaction number EXA0000006.'), DateTime(2026, 12, 23, 14, 15));
-    expect(when(Bank.zemen, 'Your account 1**0001 has been debited with ETB 5.00 on 24-Dec-2026 09:05:00.'), DateTime(2026, 12, 24, 9, 5));
+    expect(when(Bank.mpesa, 'you have paid 5.00 Birr to Shop on 23/12/26 at 02:15 PM. Transaction number EXA0000006.'), eat(2026, 12, 23, 14, 15));
+    expect(when(Bank.zemen, 'Your account 1**0001 has been debited with ETB 5.00 on 24-Dec-2026 09:05:00.'), eat(2026, 12, 24, 9, 5));
   });
 
   test('not money the person gained or spent', () {

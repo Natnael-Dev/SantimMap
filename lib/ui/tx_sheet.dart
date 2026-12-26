@@ -60,7 +60,9 @@ class TxRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Tail(child: Money(x.total, isIn: x.isIn)),
+            Tail(
+              child: Money(x.total, isIn: x.isIn, hidden: s.hidesAccount(x.accountId)),
+            ),
           ],
         ),
       ),
@@ -87,7 +89,8 @@ class _TxSheetState extends State<TxSheet> {
     final acc = s.account(x.accountId);
     final read = x.body == null || acc.bank == null ? null : parseSms(acc.bank!, x.body!, DateTime.fromMillisecondsSinceEpoch(x.seq));
     final split = read is Payment && read.charge + read.vat + read.recovery == x.fee ? read : null;
-    String m(int v) => s.hideMoney ? '••••' : fmtSigned(v);
+    final hidden = s.hidesAccount(x.accountId);
+    String m(int v) => s.hid(fmtSigned(v), hidden);
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(20, 18, 20, 18 + MediaQuery.viewInsetsOf(c).bottom),
       child: Column(
@@ -97,7 +100,7 @@ class _TxSheetState extends State<TxSheet> {
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
-            child: Money(x.total, isIn: x.isIn, size: 36),
+            child: Money(x.total, isIn: x.isIn, size: 36, hidden: hidden),
           ),
           Row(
             children: [
@@ -167,7 +170,7 @@ class _TxSheetState extends State<TxSheet> {
                 children: [
                   Text(s.t('message'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                   const SizedBox(height: 4),
-                  Text(s.hideMoney ? '••••' : x.body!, style: const TextStyle(fontSize: 14, height: 1.45)),
+                  Text(s.hid(x.body!, hidden), style: const TextStyle(fontSize: 14, height: 1.45)),
                 ],
               ),
             ),

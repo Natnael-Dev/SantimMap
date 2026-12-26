@@ -14,10 +14,12 @@ import 'ui/kit.dart';
 import 'ui/notices.dart';
 import 'ui/lock.dart';
 import 'ui/shell.dart';
+import 'ui/pages/cannot_open.dart';
 import 'ui/pages/onboarding.dart';
 
-Future<Store> _open() async {
-  final s = Store(await Ledger.open(join(await getDatabasesPath(), 'santimmap.db')), const Native());
+/// Only the visible app may repair a damaged ledger.
+Future<Store> _open({bool repair = false}) async {
+  final s = Store(await Ledger.open(join(await getDatabasesPath(), 'santimmap.db'), repair: repair), const Native());
   await s.load();
   return s;
 }
@@ -28,9 +30,23 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(['SantimMap'], await rootBundle.loadString('LICENSE.md'));
     yield LicenseEntryWithLineBreaks(['Fonts'], await rootBundle.loadString('assets/fonts/OFL.txt'));
   });
-  final store = await _open();
-  await store.startUpdateClock();
-  if (store.onboarded) await store.secure();
+  await _start();
+}
+
+Future<void> _start() async {
+  final Store store;
+  try {
+    store = await _open(repair: true);
+  } catch (e) {
+    // Nothing was changed. Say so instead of showing an empty screen.
+    return runApp(CannotOpen(newer: e is NewerData, onRetry: _start));
+  }
+  try {
+    await store.startUpdateClock();
+    if (store.onboarded) await store.secure();
+  } catch (_) {
+    // Neither is needed to see the payments.
+  }
   store.native.listen(sms: store.syncAfterSms, daily: () => sendDaily(store));
   runApp(SantimMapApp(store));
 }
@@ -54,7 +70,7 @@ Future<void> backgroundSync() async {
         if (!s.notifications || late.isEmpty) return;
         final t = late.first;
         await native.notify(
-          '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hideMoney || !s.notifyAmounts ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
+          '${s.t(t.isIn ? 'gotNew' : 'spentNew')}${s.hidesAccount(t.accountId) || !s.notifyAmounts ? '' : ': ${t.isIn ? '+' : '−'}${fmt(t.total)} ${s.t('birr')}'}',
           late.length > 1 ? '+${late.length - 1}' : s.title(t),
         );
       },

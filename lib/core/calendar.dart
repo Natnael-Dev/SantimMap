@@ -1,6 +1,12 @@
 /// Gregorian and Ethiopian dates. A budget month follows the chosen calendar.
 library;
 
+/// Ethiopia is three hours ahead of UTC all year.
+const ethiopia = Duration(hours: 3);
+
+/// The date in Ethiopia at the moment [d], as 2026-12-25.
+String ethiopianDate(DateTime d) => d.toUtc().add(ethiopia).toIso8601String().substring(0, 10);
+
 typedef EthDate = ({int year, int month, int day});
 
 int _jdn(DateTime d) => DateTime.utc(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 86400000 + 2440588;
@@ -37,6 +43,12 @@ class Period {
   }
 
   factory Period.day(DateTime d) => Period(DateTime(d.year, d.month, d.day), DateTime(d.year, d.month, d.day + 1));
+
+  /// The day in Ethiopia that holds [d], wherever the phone is.
+  factory Period.dayInEthiopia(DateTime d) {
+    final e = d.toUtc().add(ethiopia), start = DateTime.utc(e.year, e.month, e.day).subtract(ethiopia);
+    return Period(start.toLocal(), start.add(const Duration(days: 1)).toLocal());
+  }
 
   Period stepWeek(int by) => Period(DateTime(start.year, start.month, start.day + 7 * by), DateTime(end.year, end.month, end.day + 7 * by));
 

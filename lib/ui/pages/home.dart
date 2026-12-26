@@ -79,7 +79,7 @@ class _HomePageState extends State<HomePage> {
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 402),
-                          child: BankCard(account: a, onTap: () => go(c, const AccountsPage()), onEye: () => s.set('hide', s.hideMoney ? '0' : '1')),
+                          child: BankCard(account: a, onTap: () => go(c, const AccountsPage())),
                         ),
                       ),
                     ),
@@ -106,6 +106,15 @@ class _HomePageState extends State<HomePage> {
                 ],
               ),
             ),
+          if (s.recovered)
+            Paper(
+              title: s.t('recovered'),
+              children: [
+                Text(s.t('recoveredHelp'), style: const TextStyle(height: 1.45)),
+                const SizedBox(height: 12),
+                Big(s.t('done'), () => s.set('recovered', '')),
+              ],
+            ),
           if (s.useSms && !s.smsAllowed && !s.syncing) _Notice(Icons.sms_failed_rounded, s.t('smsOff'), () => turnOnSms(c)),
           if (s.syncFailed) _Notice(Icons.refresh_rounded, s.t('syncFailed'), s.sync),
           if (s.updateDue)
@@ -127,9 +136,9 @@ class _HomePageState extends State<HomePage> {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: _Spent(s.t('thisWeek'), s.week, () => go(c, const WherePage(weekly: true)))),
+                    Expanded(child: _Spent(s.t('thisWeek'), s.week, s.hidesWeek, s.hideWeek, 'hideWeek', () => go(c, const WherePage(weekly: true)))),
                     const SizedBox(width: 12),
-                    Expanded(child: _Spent(s.t('thisMonth'), s.month, () => go(c, const WherePage()))),
+                    Expanded(child: _Spent(s.t('thisMonth'), s.month, s.hidesMonth, s.hideMonth, 'hideMonth', () => go(c, const WherePage()))),
                   ],
                 ),
               ),
@@ -137,13 +146,13 @@ class _HomePageState extends State<HomePage> {
           if (limit != null && s.shows('budget'))
             Paper(
               title: s.t('Budget'),
-              trailing: Text(s.hid('${(s.month.spent * 100 / limit).round()}%'), style: figures(15, weight: FontWeight.w700)),
+              trailing: Text(s.hid('${(s.month.spent * 100 / limit).round()}%', s.hidesMonth), style: figures(15, weight: FontWeight.w700)),
               onTap: widget.onBudget,
               children: [
-                Bar(s.month.spent / limit, s.left! < 0 ? look.moneyOut : look.accent, height: 10),
+                Bar(s.hidesMonth ? 0 : s.month.spent / limit, s.left! < 0 ? look.moneyOut : look.accent, height: 10),
                 const SizedBox(height: 8),
-                Line(s.t(s.left! < 0 ? 'over' : 'left'), s.hid(fmt(s.left!.abs()))),
-                Line(s.t('perDay'), s.hid(whole(s.perDay!))),
+                Line(s.t(s.left! < 0 && !s.hidesMonth ? 'over' : 'left'), s.hid(fmt(s.left!.abs()), s.hidesMonth)),
+                Line(s.t('perDay'), s.hid(whole(s.perDay!), s.hidesPerDay)),
               ],
             ),
           if (s.shows('today'))
@@ -157,7 +166,7 @@ class _HomePageState extends State<HomePage> {
                 ] else if (today.isEmpty)
                   Text(s.t('nothingToday'), style: TextStyle(color: look.soft))
                 else ...[
-                  InOut(s.today),
+                  InOut(s.today, hidden: s.hidesToday),
                   const Hair(),
                   for (final t in today.take(5)) TxRow(t),
                 ],
@@ -171,9 +180,10 @@ class _HomePageState extends State<HomePage> {
 
 /// What went out in one stretch of time, with what came in below it.
 class _Spent extends StatelessWidget {
-  const _Spent(this.name, this.sums, this.onTap);
-  final String name;
+  const _Spent(this.name, this.sums, this.hidden, this.shut, this.setting, this.onTap);
+  final String name, setting;
   final Sums sums;
+  final bool hidden, shut;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext c) {
@@ -182,13 +192,35 @@ class _Spent extends StatelessWidget {
       margin: EdgeInsets.zero,
       onTap: onTap,
       children: [
-        Text(name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-        const SizedBox(height: 8),
+        // The eye reaches into the card's own margin, so the card stays as small.
+        SizedBox(
+          height: 36,
+          child: OverflowBox(
+            maxHeight: 48,
+            alignment: Alignment.center,
+            child: Transform.translate(
+              offset: const Offset(12, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  Eye(shut: shut, name: name, onTap: () => s.set(setting, shut ? '0' : '1')),
+                ],
+              ),
+            ),
+          ),
+        ),
         Text(s.t('spent'), style: TextStyle(color: soft, fontSize: 13)),
-        Money(sums.spent, isIn: false, size: 22),
+        Money(sums.spent, isIn: false, size: 22, hidden: hidden),
         const SizedBox(height: 6),
         Text(s.t('in'), style: TextStyle(color: soft, fontSize: 13)),
-        Money(sums.income, isIn: true, size: 15),
+        Money(sums.income, isIn: true, size: 15, hidden: hidden),
       ],
     );
   }

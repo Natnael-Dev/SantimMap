@@ -6,6 +6,7 @@
 /// * Anything unclear is returned as [Unclear] so the person can decide.
 library;
 
+import 'calendar.dart' show ethiopia;
 import 'money.dart';
 
 /// The names are stored in the ledger, so a bank may be added but never renamed.
@@ -152,7 +153,8 @@ final _in = [
   _re(r'ተቀብለዋል|ገቢ ተደርጓል|ገቢ ተደርጎልዎታል|ገቢ ሆኗል'),
 ];
 
-/// Cash given to an M-PESA agent goes into the person's own wallet.
+/// Cash given to an M-PESA agent raises the balance, but it is most likely the
+/// person's own cash. It is not counted as income, and the person is asked.
 final _agent = _re(r'\byou have (?:successfully )?deposited\b');
 final _airtime = _re('\\breceived (?:your )?$_money (?:\\w+ ){0,2}(?:airtime|bonus|data)\\b');
 final _held = _re(r'\b(?:is|was|been) (?:locked|blocked|held)\b');
@@ -161,7 +163,8 @@ final _failed = _re(r'\b(?:failed|unsuccessful|declined|rejected|cancell?ed|insu
 final _reversed = _re(r'\b(?:revers(?:ed|al)|refund(?:ed)?)\b|ተመላሽ');
 final _code = _re(r'\b(?:otp|one[- ]time (?:password|pin|code)|verification code|secret code|security code|activation code)\b');
 final _moves = _re(r'debit|credit|transfer|paid|payment|received|withdraw|deposit|ተላል|ገቢ|ወጪ|ከፍለ|ተቀብለ');
-final _evidence = _re(r'balance|\bbal\b|(?:transaction|txn) (?:number|id)|\bref|receipt|ቀሪ|ሂሳብ|ሒሳብ');
+// A masked account number, such as 1****0001, is evidence too.
+final _evidence = _re(r'\d*[*x]{2,}\d{3,}|balance|\bbal\b|(?:transaction|txn) (?:number|id)|\bref|receipt|ቀሪ|ሂሳብ|ሒሳብ');
 final _anyMoney = _re('$_money|$amountPattern\\s*ብር|ብር\\s*$amountPattern');
 
 final _charge = _re('(?:service )?(?:charge|fee|commission)s?\\s*(?:\\([^)]*\\)\\s*)?(?:of|is|:)?\\s*$_loose');
@@ -209,7 +212,8 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
 
   Match? first(List<RegExp> rs) => rs.map((r) => r.firstMatch(t)).nonNulls.firstOrNull;
   if (_airtime.hasMatch(t)) return const Ignored('airtime');
-  final o = first(_out), i = first(_in) ?? (bank == Bank.mpesa ? _agent.firstMatch(t) : null);
+  final agent = bank == Bank.mpesa ? _agent.firstMatch(t) : null;
+  final o = first(_out), i = first(_in) ?? agent;
 
   if (o == null && i == null) {
     if (_code.hasMatch(t)) return const Ignored('code');
@@ -304,6 +308,10 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
           '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!(?:your )?(?:\\w+ )?(?:account|a/?c)\\b|other bank\\b|transaction\\b|pay\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by | to | ref\\b|[,(;]|\$)',
         ).firstMatch(after ? sentence.substring(am!.end) : sentence)?[1];
   }
+  if (isIn && verb == agent) {
+    category = 'transfer';
+    warning ??= 'agent';
+  }
   party = party?.trim();
   if (party != null && (party.isEmpty || party.length > 80 || !party.contains(RegExp(r'[^\d\s*+]')))) party = null;
 
@@ -339,13 +347,14 @@ int? _bal(String t) {
 }
 
 /// The time written in the message, if it agrees with when the message came.
+/// Banks write Ethiopian time (UTC+3), wherever the phone is.
 DateTime? _when(String t, DateTime received) {
   int n(String? s) => s == null ? 0 : int.parse(s);
   DateTime? d;
   final a = _dmy.firstMatch(t), b = _ymd.firstMatch(t), w = _dMony.firstMatch(t);
   DateTime? make(int y, int mo, int da, int h, int mi, int s) {
-    final r = DateTime(y, mo, da, h, mi, s);
-    return r.month == mo && r.day == da && h < 24 && mi < 60 ? r : null;
+    final r = DateTime.utc(y, mo, da, h, mi, s);
+    return r.month == mo && r.day == da && h < 24 && mi < 60 ? r.subtract(ethiopia).toLocal() : null;
   }
 
   int hour(Match m) => m[7] == null ? n(m[4]) : n(m[4]) % 12 + (m[7]!.toLowerCase() == 'p' ? 12 : 0);

@@ -40,6 +40,7 @@ object Shared {
                 Daily.set(c, call.argument<Boolean>("on")!!, call.argument<Int>("minutes")!!)
                 result.success(null)
             }
+            "dailyState" -> result.success(Daily.state(c))
             "setWidget" -> {
                 c.getSharedPreferences("widget", 0).edit().clear()
                     .putString("in", call.argument<String>("in")).putString("out", call.argument<String>("out"))
@@ -103,10 +104,12 @@ object Shared {
         }
         m.createNotificationChannel(NotificationChannel(kind, c.getString(name), NotificationManager.IMPORTANCE_DEFAULT))
         if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+        if (kind == "daily" && !Daily.claim(c)) return
         val hidden = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_slip).setContentTitle(c.getString(R.string.app_name)).build()
-        m.notify(id, Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_slip).setContentTitle(title).setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden).setAutoCancel(true).setContentIntent(open(c)).build())
+        val n = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_slip).setContentTitle(title)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden).setAutoCancel(true).setContentIntent(open(c))
+        if (text.isNotEmpty()) n.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+        m.notify(id, n.build())
     }
 
     fun open(c: Context): PendingIntent =

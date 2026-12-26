@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/backup.dart';
+import '../../core/ledger.dart';
 import '../../core/sms_parser.dart';
 import '../../core/store.dart';
 import '../../core/version.dart';
@@ -16,6 +17,7 @@ String _bit(bool v) => v ? '1' : '0';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
+
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c), l = Look.of(c);
@@ -112,6 +114,7 @@ class SettingsPage extends StatelessWidget {
                   await s.planDaily();
                 },
               ),
+            if (s.daily) const _DailyState(),
             tell(Icons.notifications_rounded, s.t('notify'), 'notify', s.notifications, help: s.t('notifyHelp')),
             tell(Icons.donut_large_rounded, s.t('budgetAlert'), 'budgetAlert', s.budgetAlerts, help: s.t('budgetAlertHelp')),
             flip(Icons.pin_rounded, s.t('notifyAmounts'), 'notifyAmounts', s.notifyAmounts),
@@ -226,7 +229,8 @@ class SettingsPage extends StatelessWidget {
   Future<void> _backup(BuildContext c, Store s) async {
     final pass = await showDialog<String>(context: c, builder: (_) => const _Password(twice: true));
     if (pass == null) return;
-    final file = await encryptBackup(await s.ledger.export(), pass);
+    if (!c.mounted) return;
+    final file = await _busy(c, s.ledger.export().then((d) => encryptBackup(d, pass)));
     final d = s.now();
     final ok = await s.away(() => s.native.saveFile('santimmap-${d.year}-${'${d.month}'.padLeft(2, '0')}-${'${d.day}'.padLeft(2, '0')}.smbackup', file));
     if (ok && c.mounted) say(c, s.t('fileSaved'));
@@ -237,19 +241,107 @@ class SettingsPage extends StatelessWidget {
     final file = await s.away(s.native.openFile);
     if (file == null || !c.mounted) return;
     final pass = await showDialog<String>(context: c, builder: (_) => const _Password(twice: false));
-    if (pass == null) return;
+    if (pass == null || !c.mounted) return;
     var text = 'restored';
     try {
-      await s.restore(await decryptBackup(file, pass));
+      await _busy(c, decryptBackup(file, pass).then(s.restore));
+      if (s.daily) await s.native.askNotify(); // A new phone was not asked yet.
       await s.planDaily();
+      await s.sync();
     } on WrongPassword {
       text = 'badPass';
+    } on NewerData {
+      text = 'newerFile';
     } on FormatException {
       text = 'badFile';
     } catch (_) {
       text = 'failed';
     }
     if (c.mounted) say(c, s.t(text));
+  }
+}
+
+/// Making the key from the password takes some seconds on a slow phone.
+Future<T> _busy<T>(BuildContext c, Future<T> work) async {
+  final nav = Navigator.of(c, rootNavigator: true);
+  final box = DialogRoute<void>(
+    context: c,
+    barrierDismissible: false,
+    builder: (d) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: [
+            SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 3, color: Look.of(d).ink)),
+            const SizedBox(width: 18),
+            Expanded(child: Text(StoreScope.of(d).t('working'))),
+          ],
+        ),
+      ),
+    ),
+  );
+  nav.push(box).ignore();
+  try {
+    return await work;
+  } finally {
+    if (box.isActive) nav.removeRoute(box);
+  }
+}
+
+/// Says honestly if Android lets the daily message come on time.
+class _DailyState extends StatefulWidget {
+  const _DailyState();
+  @override
+  State<_DailyState> createState() => _DailyStateState();
+}
+
+class _DailyStateState extends State<_DailyState> with WidgetsBindingObserver {
+  String? state;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    look();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // The person may come back from the phone's settings.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState x) => x == AppLifecycleState.resumed ? look() : null;
+
+  Future<void> look() async {
+    final v = await StoreScope.read(context).native.dailyState();
+    if (mounted) setState(() => state = v);
+  }
+
+  @override
+  Widget build(BuildContext c) {
+    final s = StoreScope.of(c), l = Look.of(c);
+    if (state == null) return const SizedBox.shrink();
+    final fine = state == 'exact';
+    final line = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Icon(fine ? Icons.check_circle_rounded : Icons.info_rounded, size: 18, color: fine ? l.moneyIn : l.moneyOut),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(s.t('daily_$state'), style: TextStyle(color: l.soft, fontSize: 14, height: 1.3)),
+          ),
+        ],
+      ),
+    );
+    return fine
+        ? line
+        : InkWell(
+            onTap: state == 'blocked' ? s.native.openSettings : s.native.openExactTime,
+            child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: line),
+          );
   }
 }
 

@@ -1,18 +1,26 @@
 package app.santimmap
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.widget.RemoteViews
 import java.text.DecimalFormat
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** What came in and went out today. It never shows how much money there is. */
 class BalanceWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = draw(c, m, ids)
 
+    override fun onReceive(c: Context, i: Intent) = if (i.action == MIDNIGHT) refresh(c) else super.onReceive(c, i)
+
     companion object {
+        private const val MIDNIGHT = "app.santimmap.MIDNIGHT"
+
         fun refresh(c: Context) {
             val m = AppWidgetManager.getInstance(c) ?: return
             val ids = m.getAppWidgetIds(ComponentName(c, BalanceWidget::class.java))
@@ -34,6 +42,10 @@ class BalanceWidget : AppWidgetProvider() {
             v.setTextViewText(R.id.went_out, line(c, p.getString("out", null), today, R.string.widget_out, R.string.widget_none_out))
             v.setOnClickPendingIntent(R.id.root, Shared.open(c))
             m.updateAppWidget(ids, v)
+            // Yesterday's figures go at midnight. This does not wake a sleeping phone.
+            val next = LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            c.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, next, PendingIntent.getBroadcast(
+                c, 0, Intent(c, BalanceWidget::class.java).setAction(MIDNIGHT), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
         }
     }
 }

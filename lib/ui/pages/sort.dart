@@ -19,7 +19,10 @@ class _SortPageState extends State<SortPage> {
         title: s.t('allSorted'),
         bottom: Big(s.t('done'), () => Navigator.pop(c)),
         children: [
-          Paper(title: s.t('Where'), children: [InOut(s.month)]),
+          Paper(
+            title: s.t('Where'),
+            children: [InOut(s.month, hidden: s.hidesMonth)],
+          ),
         ],
       );
     }
@@ -29,7 +32,10 @@ class _SortPageState extends State<SortPage> {
         Paper(
           title: '${s.day(x.at)}, ${clock(x.at)}',
           children: [
-            Align(alignment: Alignment.centerLeft, child: Money(x.total, isIn: false, size: 38)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Money(x.total, isIn: false, size: 38, hidden: s.hidesAccount(x.accountId)),
+            ),
             Line(s.title(x), s.accountName(s.account(x.accountId))),
             const SizedBox(height: 8),
           ],

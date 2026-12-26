@@ -12,10 +12,9 @@ const _paper = Color(0xFFFBF7EC);
 /// A bank-card shaped slip that says in words what came in and what went out.
 /// It never shows how much money there is; the edge has the bank's colour.
 class BankCard extends StatelessWidget {
-  const BankCard({super.key, this.account, this.onTap, required this.onEye});
+  const BankCard({super.key, this.account, this.onTap});
   final Account? account; // Null shows all the money together.
   final VoidCallback? onTap;
-  final VoidCallback onEye;
 
   static Color colorOf(Account? a) => a == null ? const Color(0xFF22242E) : colorFor(a.bank);
   static Color colorFor(Bank? b) => switch (b) {
@@ -63,6 +62,22 @@ class BankCard extends StatelessWidget {
       _ => Period.day(s.now()),
     };
     final sums = Sums(s.txs.where((t) => span.contains(t.at) && (a == null || t.accountId == a.id)));
+    final view = switch (s.cardSpan) {
+      'week' => s.hideWeek,
+      'month' => s.hideMonth,
+      _ => false,
+    };
+    final shut = view || (a == null ? s.hideMoney : s.hidesAccount(a.id)), masked = shut || s.hidesSum(sums);
+    void eye() {
+      if (view && !(a == null ? s.hideMoney : s.accountMasked(a.id))) {
+        s.set(s.cardSpan == 'week' ? 'hideWeek' : 'hideMonth', '0');
+      } else if (a == null) {
+        s.set('hide', s.hideMoney ? '0' : '1');
+      } else {
+        s.maskAccount(a.id, !s.accountMasked(a.id));
+      }
+    }
+
     return Semantics(
       container: true,
       button: onTap != null,
@@ -96,19 +111,22 @@ class BankCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _head(s, a),
+                                _head(s, a, shut, eye),
                                 const Spacer(),
                                 Text(
                                   s.t(switch (s.cardSpan) {
-                                    'week' => 'thisWeek',
-                                    'month' => 'thisMonth',
-                                    _ => 'today',
-                                  }),
+                                        'week' => 'thisWeek',
+                                        'month' => 'thisMonth',
+                                        _ => 'today',
+                                      }) +
+                                      (masked && !shut ? '. ${s.t('partHidden')}' : ''),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: Color(0xFF565862), fontSize: 14, fontWeight: FontWeight.w600),
                                 ),
                                 const SizedBox(height: 4),
-                                _line(s, sums.income, const Color(0xFF14683C), 'cameIn', 'noneIn'),
-                                _line(s, sums.spent, const Color(0xFFB92518), 'wentOut', 'noneOut'),
+                                _line(s, masked, sums.income, const Color(0xFF14683C), 'cameIn', 'noneIn'),
+                                _line(s, masked, sums.spent, const Color(0xFFB92518), 'wentOut', 'noneOut'),
                               ],
                             ),
                           ),
@@ -125,7 +143,7 @@ class BankCard extends StatelessWidget {
     );
   }
 
-  Widget _head(Store s, Account? a) => Row(
+  Widget _head(Store s, Account? a, bool shut, VoidCallback eye) => Row(
     children: [
       if (a != null) ...[BankLogo(a.bank, size: 32), const SizedBox(width: 10)],
       Expanded(
@@ -142,16 +160,12 @@ class BankCard extends StatelessWidget {
           semanticsLabel: a.digits,
           style: figures(13, color: ink),
         ),
-      IconButton(
-        tooltip: s.t(s.hideMoney ? 'show' : 'hide'),
-        onPressed: onEye,
-        icon: Icon(s.hideMoney ? Icons.visibility_off_rounded : Icons.visibility_rounded, color: ink, size: 21),
-      ),
+      Eye(shut: shut, all: a == null, name: a == null ? s.t('allMoney') : s.accountName(a), onTap: eye, color: ink),
     ],
   );
 
   /// "1,250 birr came in." While amounts are hidden, zero is hidden as well.
-  Widget _line(Store s, int v, Color color, String end, String none) {
+  Widget _line(Store s, bool masked, int v, Color color, String end, String none) {
     TextStyle style(Color k) =>
         TextStyle(color: k, fontSize: 23, height: 1.25, fontWeight: FontWeight.w700, letterSpacing: s.am ? 0 : -.4, fontFeatures: const [FontFeature.tabularFigures()]);
     return FittedBox(
@@ -159,7 +173,9 @@ class BankCard extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Text.rich(
         TextSpan(
-          children: v == 0 && !s.hideMoney ? [TextSpan(text: s.t(none))] : [TextSpan(text: '${s.hid(fmt(v))} ${s.t('birr')}', style: style(color)), TextSpan(text: ' ${s.t(end)}')],
+          children: v == 0 && !masked
+              ? [TextSpan(text: s.t(none))]
+              : [TextSpan(text: '${s.hid(fmt(v), masked)} ${s.t('birr')}', style: style(color)), TextSpan(text: ' ${s.t(end)}')],
         ),
         maxLines: 1,
         style: style(ink),

@@ -34,6 +34,10 @@ class Native {
   Future<void> openLink(String url) => _c.invokeMethod('openLink', {'url': url});
   Future<void> notify(String title, String text, {String kind = 'payments'}) => _c.invokeMethod('notify', {'title': title, 'text': text, 'kind': kind});
 
+  /// 'exact', 'late' when Android may delay it, or 'blocked' when notifications are off.
+  Future<String> dailyState() async => await _c.invokeMethod<String>('dailyState') ?? 'late';
+  Future<void> openExactTime() => _c.invokeMethod('openExactTime');
+
   /// Wakes the app every day at [minutes] after midnight, Ethiopian time.
   Future<void> setDaily(bool on, int minutes) => _c.invokeMethod('setDaily', {'on': on, 'minutes': minutes});
 

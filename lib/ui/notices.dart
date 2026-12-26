@@ -1,30 +1,25 @@
+import '../core/calendar.dart';
 import '../core/money.dart';
 import '../core/store.dart';
 import 'kit.dart';
 
-/// The words of the daily spending message.
-(String, String) dailyWords(Store s) {
-  if (s.hideMoney || !s.notifyAmounts) return (s.t('dailyReady'), s.t('openToSee'));
-  String m(int v) => '${fmt(v)} ${s.t('birr')}';
-  final d = s.today, left = s.left;
-  return (
-    d.spent == 0 ? s.t('spentNone') : '${s.t('spentToday')}: ${m(d.spent)}',
-    [
-      if (d.income > 0) '${s.t('in')}: ${m(d.income)}',
-      '${s.t('thisWeek')}: ${m(s.week.spent)}',
-      if (left != null) left < 0 ? '${s.t('over')}: ${m(-left)}' : '${s.t('perDay')}: ${m(s.perDay!)}',
-    ].join('\n'),
-  );
+/// The words of the daily message: what was spent today, and nothing else.
+String dailyWords(Store s) {
+  final today = s.todayInEthiopia;
+  if (!s.notifyAmounts || s.hidesSum(today)) return s.t('dailyReady');
+  if (today.spent == 0) return s.t('spentNone');
+  return s.t('spentToday').replaceFirst('%', fmt(today.spent));
 }
 
+/// Sends the daily message, at most once for a day in Ethiopia.
 Future<void> sendDaily(Store s) async {
-  await s.sync();
-  if (!s.daily || !s.onboarded) return;
-  final (title, text) = dailyWords(s);
-  // Said once a month here; Home keeps showing it until the person answers.
-  final due = s.updateDue && s.updateTold != s.updateMark;
-  if (due) await s.set('updateTold', s.updateMark);
-  await s.native.notify(title, due ? '$text\n${s.t('updateDue')}' : text, kind: 'daily');
+  // Say what is known rather than nothing when reading takes too long.
+  await s.sync().timeout(const Duration(seconds: 20), onTimeout: () {});
+  final day = ethiopianDate(s.now());
+  if (!s.daily || !s.onboarded || s.dailyTold == day) return;
+  // Android keeps its own mark of the day too, so ending in between cannot tell it twice.
+  await s.native.notify(dailyWords(s), '', kind: 'daily');
+  await s.set('dailyTold', day);
 }
 
 /// Says once per month and limit when 80% and then all of the limit is used.
@@ -33,8 +28,8 @@ Future<void> budgetAlert(Store s) async {
   if (!s.budgetAlerts || limit == null || limit <= 0) return;
   final level = s.month.spent >= limit ? 100 : (s.month.spent * 100 >= limit * 80 ? 80 : 0);
   final key = '${s.period.start.millisecondsSinceEpoch}:$limit:', old = s.alerted;
-  if (level == 0 || (old.startsWith(key) && int.parse(old.substring(key.length)) >= level)) return;
+  if (level == 0 || (old.startsWith(key) && (int.tryParse(old.substring(key.length)) ?? 0) >= level)) return;
   await s.set('alerted', '$key$level');
-  final show = !s.hideMoney && s.notifyAmounts;
+  final show = !s.hidesMonth && s.notifyAmounts;
   await s.native.notify(s.t('budget$level'), show ? '${s.t(s.left! < 0 ? 'over' : 'left')}: ${fmt(s.left!.abs())} ${s.t('birr')}' : s.t('openToSee'), kind: 'budget');
 }
