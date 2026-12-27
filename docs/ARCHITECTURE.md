@@ -83,7 +83,7 @@ Android deletes a damaged database when it is opened for writing. So `Ledger.ope
 
 ## Known limits
 
-- Only CBE, Telebirr and Awash were checked against real messages. See [BANKS.md](BANKS.md).
+- Only CBE, Telebirr and Awash were checked here against real messages. Nine more follow real wordings that others published. See [BANKS.md](BANKS.md).
 - The Amharic text needs a native speaker's review.
 - Android may still hold the daily message back on phones that stop background apps to save the battery. Then it comes when the phone lets the app run, if that is before midnight.
 - The home-screen widget, and phones that stop background apps, need more testing on real devices.

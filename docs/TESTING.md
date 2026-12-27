@@ -17,7 +17,7 @@ The journey installs 1.1.0, reads a message, updates to the new version, hides a
 
 ## Which messages are real
 
-`test/fixtures.dart` holds three layouts taken from real messages (CBE, Telebirr, Awash), with every name, number and amount changed. All other messages in the tests follow known wordings or are invented. They prove the rules, not the bank. [BANKS.md](BANKS.md) says which bank is which.
+`test/fixtures.dart` holds three layouts taken from real messages (CBE, Telebirr, Awash), with every name, number and amount changed. `test/published_test.dart` holds wordings that other projects published as real, again with every detail changed. All other messages in the tests follow known wordings or are invented. They prove the rules, not the bank. [BANKS.md](BANKS.md) says which bank is which.
 
 ## Before a release, on a real phone
 

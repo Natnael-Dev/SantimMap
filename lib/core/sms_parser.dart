@@ -11,8 +11,8 @@ import 'money.dart';
 
 /// The names are stored in the ledger, so a bank may be added but never renamed.
 ///
-/// Only the first three banks have been checked against real messages; see
-/// docs/BANKS.md.
+/// Only the first three banks have been checked against real messages here. For
+/// nine more, others published real wordings; see docs/BANKS.md.
 enum Bank {
   cbe('CBE', ['CBE']),
   telebirr('Telebirr', ['127', 'telebirr']),
@@ -34,7 +34,7 @@ enum Bank {
   coop('Coopbank', ['CBO', 'Coop', 'COOPayEBIRR']),
   enat('Enat', ['Enat']),
   gadaa('Gadaa', ['Gadaa']),
-  global('Global', ['Global']),
+  global('Global', ['GBE', 'Global']),
   goh('Goh Betoch', ['Goh']),
   hijra('Hijra', ['Hijra']),
   lion('Anbesa', ['Lion']),
@@ -45,7 +45,7 @@ enum Bank {
   tsedey('Tsedey', ['Tsedey Bank', 'Tsedey']),
   tsehay('Tsehay', ['Tsehay']),
   wegagen('Wegagen', ['Wegagen Bank', 'Wegagen']),
-  zamzam('ZamZam', ['Zamzam']);
+  zamzam('ZamZam', ['ZamZam Bank', 'Zamzam']);
 
   const Bank(this.label, this.senders);
   final String label;
@@ -119,7 +119,7 @@ class Payment extends SmsResult {
 }
 
 const _cur = r'(?:ETB|Birr|Br\.?)';
-const _money = '(?:(?:$_cur|ብር)\\s*-?\\s*($amountPattern)|($amountPattern)\\s*(?:$_cur\\b|ብር))';
+const _money = '(?:(?:$_cur|ብር)\\s*-?\\s*($amountPattern|\\.\\d{2}\\b)|($amountPattern)\\s*(?:$_cur\\b|ብር))';
 const _loose = '(?:$_cur\\s*)?($amountPattern)';
 
 RegExp _re(String s) => RegExp(s, caseSensitive: false);
@@ -129,15 +129,20 @@ const _run = r'(?:[^.።]|\.(?=\d))*?';
 const _you = r'(?<!\b(?:if|when|once|after|until|before) )\byou (?:have )?(?:successfully )?';
 
 final _out = [
-  _re(r'\byou have (?:just |successfully )?(?:transfer+ed|paid|sent|withdrawn?|bought|purchased|recharged|donated)\b'),
+  _re(r'\byou have (?:just |successfully )?(?:transfer+ed|paid|sent|withdrawn?|bought|purchased|recharged|donated|repaid)\b'),
   _re('$_you(?:transfer+ed|paid|sent|withdrew|bought) (?=$_cur|\\d)'),
   _re(r'(?<!\b(?:will|to|not) be )(?<!\bnot )\b(?:debited|withdrawn) (?:successfully )?(?=(?:with|by|for|from)\b|ETB|Birr)'),
   _re(r'\b(?:has been|have been|was|is) (?:successfully )?(?:debited|withdrawn)\b'),
   _re('\\b(?:debit(?: transaction)?|withdrawal|merchant payment|telebirr transfer) of (?=$_cur|\\d)'),
   _re(r'\bwithdrawal(?: has been| was| is) made\b'),
   _re('\\bmade from (?:your )?(?:account|a/?c)\\b'),
+  _re('\\byou have made (?=$_money\\.? transfer\\b)'),
+  _re('\\bmobile top-?up transaction of (?=$_cur|\\d)'),
+  // "Your payment of ETB 5 to a school is due" is only a reminder.
+  _re('\\b(?:your|fees) payment of (?=(?:$_cur|\\d)$_run\\bto (?!your\\b))(?=.*?\\b(?:been successful|successfully|completed|receipt link)\\b)'),
   _re('\\brequest to withdraw (?=$_run\\bfrom your\\b.*?\\b(?:success|complet))'),
   _re(r'ከፍለዋል|አስተላልፈዋል|ልከዋል|ገዝተዋል|ወጪ ተደርጓል|ወጪ ሆኗል'),
+  _re(r'\bbaastaniirtu\b'), // Afaan Oromo: you have withdrawn
 ];
 final _in = [
   _re(r'\byou have (?:successfully )?received\b'),
@@ -151,35 +156,51 @@ final _in = [
   _re(r'\binward (?:\w+ )?transfer\b'),
   _re('(?<!\\byou )\\bhas (?:deposited|transferred|sent) (?=$_run\\bto your\\b)'),
   _re(r'ተቀብለዋል|ገቢ ተደርጓል|ገቢ ተደርጎልዎታል|ገቢ ሆኗል'),
+  _re(r'\btti galeera\b'), // Afaan Oromo: has entered the account
 ];
 
 /// Cash given to an M-PESA agent raises the balance, but it is most likely the
 /// person's own cash. It is not counted as income, and the person is asked.
 final _agent = _re('\\byou have (?:successfully )?deposited\\b(?=$_run\\bagent\\b)');
 final _asked = _re(r'\breceived an? (?:\w+ ){0,2}request\b');
-final _airtime = _re('\\breceived (?:your )?$_money (?:\\w+ ){0,2}(?:airtime|bonus|data)\\b');
+final _airtime = _re('\\breceived (?:your )?$_money (?:\\w+ ){0,2}(?:airtime|bonus|data)\\b|\\bhave recharged your prepaid mobile\\b');
+final _overdue = _re(r'\boverdue\b');
+final _loanGiven = _re(r'\bloan\b.*?\bdisbursed\b');
+final _ownSaving = _re('\\bwithdraw\\w*\\b(?=$_run\\bfrom your savings?\\b)');
+final _toYour = _re(r'\bto your ((?:\w+ ){1,4}?)account\b');
 final _held = _re(r'\b(?:is|was|been) (?:locked|blocked|held)\b');
 final _loan = _re(r'\b(?:loan|overdraft)\b');
-final _failed = _re(r'\b(?:failed|unsuccessful|declined|rejected|cancell?ed|insufficient|not (?:been )?(?:successful|completed|processed)|could not|unable to)\b|አልተሳካም');
+final _failed = _re(
+  r'\b(?:failed|unsuccessful|declined|rejected|cancell?ed|insufficient|not (?:been )?(?:successful|completed|processed)|could not|unable to|(?:is|are) (?:still )?pending)\b|አልተሳካም|በቂ (?:ሒሳብ|ሂሳብ) የለ',
+);
 final _reversed = _re(r'\b(?:revers(?:ed|al)|refund(?:ed)?)\b|ተመላሽ');
 final _code = _re(r'\b(?:otp|one[- ]time (?:password|pin|code)|verification code|secret code|security code|activation code)\b');
-final _moves = _re(r'debit|credit|transfer|paid|payment|received|withdraw|deposit|ተላል|ገቢ|ወጪ|ከፍለ|ተቀብለ');
+final _moves = _re(r'debit|credit|transfer|paid|payment|received|withdraw|deposit|ተላል|ገቢ|ወጪ|ከፍለ|ተቀብለ|herreega');
 // A masked account number, such as 1****0001, is evidence too.
-final _evidence = _re(r'\d*[*x]{2,}\d{3,}|balance|\bbal\b|(?:transaction|txn) (?:number|id)|\bref|receipt|ቀሪ|ሂሳብ|ሒሳብ');
+final _evidence = _re(r'\d*[*x]{2,}\d{3,}|balance|\bbal\b|(?:transaction|txn) (?:number|id)|\bref|receipt|loan id|outstanding credit|hafteen herreega|ቀሪ|ሂሳብ|ሒሳብ');
 final _anyMoney = _re('$_money|$amountPattern\\s*ብር|ብር\\s*$amountPattern');
 
-final _charge = _re('(?:service )?(?:charge|fee|commission)s?\\s*(?:\\([^)]*\\)\\s*)?(?:of|is|:)?\\s*$_loose');
-final _vat = _re('VAT\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:on the (?:service )?(?:charge|fee))?\\s*(?:of|is|:)?\\s*$_loose');
-final _recovery = _re('(?:disaster (?:risk )?recovery|EDRRF|DRRF)(?: fund)?\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:of|is|:)?\\s*$_loose');
+final _charge = _re('(?:service )?(?:charge|fee|commission)s?\\s*(?:\\([^)]*\\)\\s*)?(?:of|is|:|-)?\\s*$_loose');
+final _vat = _re('(?:VAT|\\bTax(?= [\\d.,]+\\s*Br))\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:on the (?:service )?(?:charge|fee))?\\s*(?:of|is|:|-)?\\s*$_loose');
+final _recovery = _re('(?:disaster (?:risk )?(?:recovery|response|fund)|EDRRF|DRRF)(?: fund)?\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:of|is|:)?\\s*$_loose');
+final _recoveryBefore = _re('\\bpaid $_loose\\s*$_cur?\\s*for \\d+% disaster\\b');
 final _total = _re('\\btotal(?: amount)?\\s*(?:of|is|:)?\\s*$_loose');
 final _balance = _re(
-  '(?<!\\b(?:loan|debt|savings?|outstanding|unpaid|credit|bonus|overdraft|airtime) (?:account )?)(?:\\b(?:balance|bal)\\b\\.?|(?<!የ)ቀሪ (?:ሂሳብዎ?|ሒሳብዎ?))'
+  '(?<!\\b(?:loan|debt|savings?|outstanding|unpaid|credit|bonus|overdraft|airtime|procoin) (?:account )?)(?:\\b(?:balance|bal)\\b\\.?|(?<!የ)ቀሪ (?:ሂሳብዎ?|ሒሳብዎ?)|\\bhafteen herreega (?:CBE Birr )?keessanii)'
   '\\s*(?:in the account )?(?:now is|is now|now|is|was|of)?\\s*:?\\s*(-)?\\s*(?:$_cur\\s*)?(?:ብር\\s*)?(-)?\\s*($amountPattern)',
 );
 final _dmy = _re(r'\b(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?:,?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])m\b)?)?');
 final _dMony = _re(r'\b(\d{1,2})[ -](jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[ -](\d{4}),?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\s*([ap])m\b)?');
 final _ymd = _re(r'\b(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?');
-final _ref = _re(r'\b(?:(?:transaction|txn) (?:number|id|ref(?:erence)?)|ref(?:erence)?(?: (?:no|number))?)\.?\s*(?:is|:)?\s*([A-Z0-9]{6,})\b');
+// A transaction number comes before any other reference in the message.
+final _refs = [
+  _re(r'\b(?:transaction|txn) (?:number|id)\.?\s*(?:is|:)?\s*([A-Z0-9]{6,})\b'),
+  _re(r'መለያ ቁጥር\s*:?\s*([A-Z0-9]{6,})'),
+  _re(r'\blakkoofsa nagahee\s*([A-Z0-9]{6,}?)(?=\s?tiin\b)'),
+  _re(r'\b(?:(?:transaction|txn) (?:number|id|ref(?:erence)?)|ref(?:erence)?(?: (?:no|number))?)\.?\s*(?:is|:)?\s*([A-Z0-9]{6,})\b'),
+];
+// An amount without a currency, only right after the verb: "debited 2000 on 2026-05-02".
+final _bare = _re('^\\s*(?:($amountPattern)(?= on \\d)|(\\d[\\d,]*\\.\\d{2})(?= from\\b))');
 final _url = _re(r'https://[^\s<>"]+');
 
 // Layouts seen in real messages. See test/fixtures.dart.
@@ -223,6 +244,8 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     if (_held.hasMatch(t)) return const Ignored('held');
     if (hasMoney && _reversed.hasMatch(t) && _evidence.hasMatch(t)) return Unclear('reversed', balance: _bal(t));
     if (_failed.hasMatch(t)) return const Ignored('failed');
+    if (_overdue.hasMatch(t)) return const Ignored('info');
+    if (hasMoney && _loanGiven.hasMatch(t)) return const Unclear('loan');
     if (hasMoney && _moves.hasMatch(t) && _evidence.hasMatch(t)) {
       return Unclear('direction', balance: _bal(t));
     }
@@ -246,22 +269,30 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   final money = _re(_money), notAmount = _re(r'\b(?:charge|fee|VAT|balance|bal|commission|total)\b[^\d]*$');
   var am = money.firstMatch(sentence);
   if (am != null && notAmount.hasMatch(sentence.substring(0, am.start))) am = null;
+  am ??= _bare.firstMatch(sentence);
   final after = am != null;
   if (am == null) {
     for (final m in money.allMatches(lead)) {
       if (!notAmount.hasMatch(lead.substring(0, m.start))) am = m;
     }
   }
-  var amount = am == null ? null : parseSantim((am[1] ?? am[2])!);
+  final digits = am?[1] ?? am?[2];
+  // Dashen writes 90 santim as "ETB .90".
+  var amount = digits == null ? null : parseSantim(digits.startsWith('.') ? '0$digits' : digits);
 
   if (o != null && i != null) return Unclear('direction', amount: amount, balance: balance);
+  // Out of the saving is into the wallet, and money sent to the person's account
+  // at another bank is reported by that bank too.
+  if ((bank == Bank.telebirr && _ownSaving.hasMatch(t)) || (i != null && _elsewhere(bank, t))) {
+    return Unclear('direction', amount: amount, balance: balance);
+  }
   if (_reversed.hasMatch(t)) return Unclear('reversed', amount: amount, balance: balance);
   if (_failed.hasMatch(t)) return Unclear('failed', amount: amount, balance: balance);
   if (amount == null || amount == 0) return Unclear('amount', balance: balance);
   if (i != null && _loan.hasMatch(t)) return Unclear('loan', amount: amount, balance: balance);
 
   final isIn = i != null;
-  final charge = _find(_charge, t) ?? 0, vat = _find(_vat, t) ?? 0, recovery = _find(_recovery, t) ?? 0;
+  final charge = _find(_charge, t) ?? 0, vat = _find(_vat, t) ?? 0, recovery = _find(_recovery, t) ?? _find(_recoveryBefore, t) ?? 0;
   var fee = charge + vat + recovery;
   String? warning;
   final stated = _find(_total, t);
@@ -285,8 +316,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
       break;
     }
   }
-  var ref = _ref.firstMatch(t)?[1];
-  if (ref != null && !ref.contains(RegExp(r'\d'))) ref = null;
+  var ref = _refs.map((r) => r.firstMatch(t)?[1]).nonNulls.where((r) => r.contains(RegExp(r'\d'))).firstOrNull;
   if (ref == null && link != null) {
     // CBE and Awash give no reference in words, but each receipt link is unique.
     final u = Uri.parse(link);
@@ -299,6 +329,8 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   if (pack != null) {
     party = pack[1];
     category = 'phone';
+  } else if (_re(r'\bfor a transfer made by\b').hasMatch(t)) {
+    party = _re(r'\bfor a transfer made by (?!through\b)(.+?) through\b').firstMatch(t)?[1];
   } else {
     final words = after ? sentence : '$lead ${verb[0]} $sentence';
     final named = _re(isIn ? r'\bfrom (?:account )?\S*\d \(([^)]+)\)' : r'\bto (?:account )?\S*\d \(([^)]+)\)').firstMatch(words);
@@ -309,14 +341,15 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
         _re(r'\bpurchased from (.+?)(?= on \d| for plate|[,(]|$)').firstMatch(words)?[1] ??
         giver?[1] ??
         _re(
-          '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!(?:your )?(?:\\w+ )?(?:account|a/?c)\\b|other bank\\b|transaction\\b|pay\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by | to | ref\\b|[,(;]|\$)',
+          '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!your\\b|(?:\\w+ )?(?:account|a/?c)\\b|IPS\\b|other bank\\b|transaction\\b|pay\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by | to | for \\d| for any | ref\\b|[,(;]|\$)',
         ).firstMatch(after ? sentence.substring(am!.end) : sentence)?[1];
   }
   if (isIn && bank == Bank.mpesa && _re(r'\bagent\b').hasMatch('$lead $sentence')) {
     category = 'transfer';
     warning ??= 'agent';
   }
-  party = party?.trim();
+  // "1000000000001-Example Person" and "Example Person - 251900000001"
+  party = party?.trim().replaceAll(RegExp(r'^\(?\d{10,}\)?\s*-\s*|\s*-\s*\d{10,}$'), '');
   if (party != null && (party.isEmpty || party.length > 80 || !party.contains(RegExp(r'[^\d\s*+]')))) party = null;
 
   return Payment(
@@ -339,6 +372,15 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
 }
 
 final _stop = RegExp(r'(?<!\b(?:Br|No|Ref|Mr|Mrs|Ms|Dr|A/C|Acc|S)|\dBr)\.(?=\s|[A-Za-z]|$)|[።\u1362]', caseSensitive: false);
+
+/// True when the message says the money went to the person's account at another bank.
+bool _elsewhere(Bank bank, String t) {
+  for (final m in _toYour.allMatches(t)) {
+    final name = normalSender(m[1]!).replaceAll(RegExp(r'bank$'), '');
+    if (Bank.values.any((b) => b != bank && [b.label, ...b.senders].any((s) => normalSender(s) == name))) return true;
+  }
+  return false;
+}
 
 /// The balance of the account itself, never of a loan, a saving or a bonus.
 int? _bal(String t) {

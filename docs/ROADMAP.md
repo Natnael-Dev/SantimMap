@@ -4,7 +4,7 @@ Only things that make the app more right, safer or simpler. No accounts, no clou
 
 ## Next
 
-1. **Real messages from more banks.** 29 of 32 banks have never been checked against one. This is worth more than any feature.
+1. **Real messages from more banks.** Only 3 of 32 banks were checked here, and 9 more against wordings others published. For 20 banks nothing real was found. This is worth more than any feature.
 2. **A native speaker's review of the Amharic.**
 3. **A week on two or three real phones**, above all Tecno, Infinix, Samsung and Xiaomi, whose battery savers differ.
 4. **Turn on GitHub Pages** (Settings, Pages, Source: GitHub Actions). Until then "Check for a new version" opens a page that does not exist.

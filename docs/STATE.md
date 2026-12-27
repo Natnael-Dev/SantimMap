@@ -23,7 +23,7 @@ A file signed with another key cannot be installed over 1.1.0. People would have
 
 ## Known limits
 
-- 29 of 32 banks were never compared with a real message. [BANKS.md](BANKS.md) has the list.
+- 20 of 32 banks were never compared with a real message. For 9 more, only wordings published by others were used. [BANKS.md](BANKS.md) has the list.
 - 1.3.0 has run on emulators (Android 10 and 15), not on a real phone.
 - The Amharic was not read by a language expert.
 - "Check for a new version" opens a page that exists only after GitHub Pages is turned on.

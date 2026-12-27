@@ -55,7 +55,7 @@ More in [Privacy and security](docs/PRIVACY.md). Where the project stands: [Stat
 32 banks and wallets, among them CBE, Telebirr, Awash, Abyssinia, Dashen, M-PESA, CBE Birr, Zemen, Hibret and Nib. [See the full list](docs/BANKS.md).
 
 > [!IMPORTANT]
-> Only **CBE, Telebirr and Awash** have been checked against real messages. The others follow known wordings and still need proof. When a message is unclear, the app asks you. [Help check your bank](CONTRIBUTING.md).
+> Only **CBE, Telebirr and Awash** have been checked against real messages. For nine more, we used real wordings that others published. The rest still need proof. When a message is unclear, the app asks you. [Help check your bank](CONTRIBUTING.md).
 
 ## Install
 
