@@ -100,7 +100,7 @@ class _AddPageState extends State<AddPage> {
                 icon: Icons.event_rounded,
                 onTap: () async {
                   final n = s.now();
-                  final d = await showDatePicker(context: c, initialDate: at ?? n, firstDate: DateTime(n.year - 3), lastDate: n);
+                  final d = await pickDay(c, at ?? n, last: n);
                   if (d != null) setState(() => at = DateUtils.isSameDay(d, n) ? null : DateTime(d.year, d.month, d.day, 12));
                 },
               ),

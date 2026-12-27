@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -13,6 +14,11 @@ import 'package:santimmap/core/version.dart';
 import 'package:santimmap/core/sms_parser.dart';
 import 'package:santimmap/core/store.dart';
 import 'package:santimmap/main.dart';
+import 'package:santimmap/ui/pages/where.dart';
+import 'package:santimmap/ui/pages/people.dart';
+import 'package:santimmap/ui/pages/accounts.dart';
+import 'package:santimmap/ui/pages/check.dart';
+import 'package:santimmap/ui/pages/sort.dart';
 import 'package:santimmap/ui/shell.dart';
 import 'package:santimmap/ui/bank_card.dart';
 import 'package:santimmap/ui/kit.dart';
@@ -467,6 +473,74 @@ void main() {
     });
     await end(t);
   });
+
+  testWidgets('daily message: not shown is not told, and midnight belongs to the next day', (t) async {
+    await start(t);
+    await t.runAsync(() async {
+      native.shows = false;
+      await sendDaily(s);
+      expect(s.dailyTold, isEmpty, reason: 'Android did not show it, so it is still to come');
+      native.shows = true;
+      await sendDaily(s);
+      expect(s.dailyTold, '2026-12-25');
+      // It starts at 23:59 in Ethiopia and reading ends after midnight.
+      var at = DateTime.utc(2026, 12, 26, 20, 59);
+      final late = await openStore(native, clock: () => at, ledger: s.ledger);
+      native
+        ..told.clear()
+        ..onRead = () => at = DateTime.utc(2026, 12, 26, 21, 0, 5);
+      await sendDaily(late);
+      expect(native.told, isEmpty);
+      expect(late.dailyTold, '2026-12-25', reason: 'the 27th must keep its own message');
+      native.onRead = null;
+      late.dispose();
+    });
+    await end(t);
+  });
+
+  testWidgets('a day is picked in the chosen calendar and language', (t) async {
+    await start(t, kv: {'lang': 'am', 'calendar': 'eth'}, size: const Size(320, 568), text: 2);
+    DateTime? got;
+    unawaited(pickDay(t.element(find.byType(Shell)), now, last: now).then((d) => got = d));
+    await t.pumpAndSettle();
+    expect(find.text('ታኅሣሥ 2019'), findsOneWidget);
+    await shot(t, 'x-pick-day');
+    await tap(t, find.byIcon(Icons.chevron_left_rounded));
+    expect(find.text('ኅዳር 2019'), findsOneWidget);
+    await tap(t, find.text('30'));
+    expect(got, DateTime(2026, 12, 9));
+    // The year is told by the chosen calendar: 2018 there, the same 2026 here.
+    expect(s.day(DateTime(2026, 9, 1)), 'ነሐሴ 26 2018');
+    expect(s.day(DateTime(2026, 10, 1)), 'መስከረም 21');
+    await end(t);
+  });
+
+  for (final lang in ['en', 'am']) {
+    testWidgets('every page fits a small phone with large text: $lang', (t) async {
+      await start(t, kv: {'lang': lang, 'limit': '1000000'}, size: const Size(320, 568), text: 2);
+      await t.runAsync(() => s.addDebt('Example Person With Long Name', 1234567, null));
+      for (final (name, page) in <(String, Widget)>[
+        ('where', const WherePage()),
+        ('week', const WherePage(weekly: true)),
+        ('people', const PeoplePage()),
+        ('accounts', const AccountsPage()),
+        ('check', const CheckPage()),
+        ('sort', const SortPage()),
+      ]) {
+        go(t.element(find.byType(Shell, skipOffstage: false)), page);
+        await t.pumpAndSettle();
+        for (var i = 0; i < 6; i++) {
+          await shot(t, 'z-$lang-$name-$i');
+          if (find.byType(ListView).hitTestable().evaluate().isEmpty) break;
+          await t.drag(find.byType(ListView).hitTestable().first, const Offset(0, -400));
+          await t.pumpAndSettle();
+        }
+        Navigator.of(t.element(find.byType(SubPage).last)).pop();
+        await t.pumpAndSettle();
+      }
+      await end(t);
+    });
+  }
 
   testWidgets('asks once a month to look for a new version, and never goes online itself', (t) async {
     String days(int n) => '$appVersion:${now.subtract(Duration(days: n)).millisecondsSinceEpoch}';

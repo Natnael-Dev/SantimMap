@@ -127,9 +127,10 @@ extension StoreText on Store {
   String accountName(Account a) => a.name ?? (a.bank == null ? t('cash') : a.bank!.label);
   String day(DateTime d) {
     final n = now(), k = DateTime(n.year, n.month, n.day).difference(DateTime(d.year, d.month, d.day)).inHours;
+    int year(DateTime x) => ethiopian ? toEthiopian(x).year : x.year;
     if (k.abs() < 2) return t('today');
     if (k > 20 && k < 27) return t('yesterday');
-    return dayLabel(d, am: am, ethiopian: ethiopian) + (d.year == n.year ? '' : ' ${ethiopian ? toEthiopian(d).year : d.year}');
+    return dayLabel(d, am: am, ethiopian: ethiopian) + (year(d) == year(n) ? '' : ' ${year(d)}');
   }
 }
 
@@ -312,40 +313,61 @@ class Tail extends StatelessWidget {
   );
 }
 
+/// True when text is so large that two things side by side would break words.
+bool largeText(BuildContext c) => MediaQuery.textScalerOf(c).scale(10) > 13;
+
+/// [label] on the left and [child] on the right, or below with large text.
+class LabelRow extends StatelessWidget {
+  const LabelRow({super.key, required this.label, required this.child});
+  final Widget label, child;
+  @override
+  Widget build(BuildContext c) => largeText(c)
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            label,
+            Align(alignment: Alignment.centerRight, child: child),
+          ],
+        )
+      : Row(
+          children: [
+            Expanded(flex: 9, child: label),
+            const SizedBox(width: 10),
+            Flexible(
+              flex: 11,
+              child: Align(alignment: Alignment.centerRight, child: child),
+            ),
+          ],
+        );
+}
+
 /// Label on the left, value on the right.
 class Line extends StatelessWidget {
   const Line(this.label, this.value, {super.key, this.strong = false, this.child});
   final String label, value;
   final bool strong;
   final Widget? child;
+
+  Widget _value() {
+    final text = Text(
+      value,
+      textAlign: TextAlign.right,
+      style: figures(strong ? 18 : 15, weight: strong ? FontWeight.w700 : FontWeight.w600),
+    );
+    // An amount must never break in two. A name may.
+    return RegExp(r'^[\d+−•]').hasMatch(value) ? FittedBox(fit: BoxFit.scaleDown, child: text) : text;
+  }
+
   @override
   Widget build(BuildContext c) => MergeSemantics(
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          Expanded(
-            flex: 9,
-            child: Text(
-              label,
-              style: TextStyle(fontSize: strong ? 17 : 15, color: strong ? null : Look.of(c).soft, fontWeight: strong ? FontWeight.w700 : FontWeight.w500),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Flexible(
-            flex: 11,
-            child: Align(
-              alignment: Alignment.centerRight,
-              child:
-                  child ??
-                  Text(
-                    value,
-                    textAlign: TextAlign.right,
-                    style: figures(strong ? 18 : 15, weight: strong ? FontWeight.w700 : FontWeight.w600),
-                  ),
-            ),
-          ),
-        ],
+      child: LabelRow(
+        label: Text(
+          label,
+          style: TextStyle(fontSize: strong ? 17 : 15, color: strong ? null : Look.of(c).soft, fontWeight: strong ? FontWeight.w700 : FontWeight.w500),
+        ),
+        child: child ?? _value(),
       ),
     ),
   );
@@ -610,7 +632,7 @@ class Seg<T> extends StatelessWidget {
                       borderRadius: BorderRadius.circular(22),
                       onTap: () => onPick(e.key),
                       child: Container(
-                        constraints: const BoxConstraints(minHeight: 44),
+                        constraints: const BoxConstraints(minHeight: 48),
                         padding: const EdgeInsets.symmetric(horizontal: 6),
                         alignment: Alignment.center,
                         child: FittedBox(
@@ -663,13 +685,16 @@ class Heading extends StatelessWidget {
   @override
   Widget build(BuildContext c) => Semantics(
     header: true,
-    child: FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: Alignment.centerLeft,
-      child: Text(
-        text,
-        maxLines: 1,
-        style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, letterSpacing: -.4),
+    child: Padding(
+      padding: const EdgeInsets.only(right: 10),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          text,
+          maxLines: 1,
+          style: TextStyle(fontSize: size, fontWeight: FontWeight.w700, letterSpacing: -.4),
+        ),
       ),
     ),
   );
@@ -1006,6 +1031,117 @@ class _AskState extends State<_Ask> {
           child: Text(s.t('save'), style: const TextStyle(fontWeight: FontWeight.w700)),
         ),
       ],
+    );
+  }
+}
+
+/// A day in the calendar and the language the person chose. Android's own picker
+/// knows neither the Ethiopian calendar nor our words.
+Future<DateTime?> pickDay(BuildContext c, DateTime start, {required DateTime last}) => showDialog<DateTime>(context: c, builder: (_) => _Days(start, last));
+
+class _Days extends StatefulWidget {
+  const _Days(this.start, this.last);
+  final DateTime start, last;
+  @override
+  State<_Days> createState() => _DaysState();
+}
+
+class _DaysState extends State<_Days> {
+  Period? shown;
+  @override
+  Widget build(BuildContext c) {
+    final s = StoreScope.of(c), l = Look.of(c), eth = s.ethiopian;
+    final p = shown ??= Period.of(widget.start, ethiopian: eth), next = p.step(1, ethiopian: eth);
+    final lead = s.sunday ? p.start.weekday % 7 : p.start.weekday - 1;
+    final n = DateTime.utc(p.end.year, p.end.month, p.end.day).difference(DateTime.utc(p.start.year, p.start.month, p.start.day)).inDays;
+    Widget day(int i) {
+      final d = DateTime(p.start.year, p.start.month, p.start.day + i), on = DateUtils.isSameDay(d, widget.start), off = d.isAfter(widget.last);
+      return Semantics(
+        button: true,
+        enabled: !off,
+        selected: on,
+        label: dayLabel(d, am: s.am, ethiopian: eth),
+        excludeSemantics: true,
+        onTap: off ? null : () => Navigator.pop(c, d),
+        child: InkResponse(
+          onTap: off ? null : () => Navigator.pop(c, d),
+          child: Container(
+            alignment: Alignment.center,
+            decoration: on ? BoxDecoration(color: l.accent, shape: BoxShape.circle) : null,
+            child: Text(
+              '${eth ? toEthiopian(d).day : d.day}',
+              textScaler: MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.4),
+              style: TextStyle(
+                fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                color: on
+                    ? ink
+                    : off
+                    ? l.soft.withValues(alpha: .4)
+                    : l.ink,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Dialog(
+      insetPadding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 14, 12, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  GlassButton(
+                    Icons.chevron_left_rounded,
+                    monthLabel(
+                      p.step(-1, ethiopian: eth),
+                      am: s.am,
+                      ethiopian: eth,
+                    ),
+                    () => setState(() => shown = p.step(-1, ethiopian: eth)),
+                  ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        monthLabel(p, am: s.am, ethiopian: eth),
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  GlassButton(Icons.chevron_right_rounded, monthLabel(next, am: s.am, ethiopian: eth), next.start.isAfter(widget.last) ? null : () => setState(() => shown = next)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ExcludeSemantics(
+                child: Row(
+                  children: [
+                    for (var i = 0; i < 7; i++)
+                      Expanded(
+                        child: Text(
+                          s.t('weekLetters').split(' ')[(i + (s.sunday ? 6 : 0)) % 7],
+                          textAlign: TextAlign.center,
+                          textScaler: MediaQuery.textScalerOf(c).clamp(maxScaleFactor: 1.4),
+                          style: TextStyle(color: l.soft, fontSize: 13, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              for (var w = 0; w * 7 < lead + n; w++)
+                Row(
+                  children: [for (var i = w * 7 - lead; i < w * 7 - lead + 7; i++) Expanded(child: SizedBox(height: 48, child: i < 0 || i >= n ? null : day(i)))],
+                ),
+              TextButton(onPressed: () => Navigator.pop(c), child: Text(s.t('cancel'))),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

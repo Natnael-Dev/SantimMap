@@ -62,7 +62,8 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)
           "$tools/apksigner" verify --verbose out/new.apk
           "$tools/aapt2" dump badging out/new.apk | tee out/badging.txt
-          ! grep -E "INTERNET|ACCESS_NETWORK_STATE|application-debuggable" out/badging.txt
+          # Not "! grep": the shell does not stop at that.
+          if grep -E "INTERNET|ACCESS_NETWORK_STATE|application-debuggable" out/badging.txt; then exit 1; fi
           sha256sum out/*.apk
       - uses: actions/upload-artifact@v4
         with:

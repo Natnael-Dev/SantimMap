@@ -59,6 +59,12 @@ Future<void> main() async {
   if (!File('android/key.properties').existsSync()) stop('android/key.properties is missing. Use the key that signed 1.1.0. Never make a new one for a release.');
   if ((await run('git', ['status', '--porcelain'])).trim().isNotEmpty) stop('There are changes that are not committed.');
   if ((await run('git', ['ls-remote', '--tags', 'origin', 'refs/tags/v$name'])).trim().isNotEmpty) stop('v$name exists already. Raise the version.');
+  // Android refuses a number that is not higher than the one people have.
+  await run('git', ['fetch', '--tags', 'origin']);
+  for (final tag in (await run('git', ['tag', '--list', 'v*'])).trim().split('\n').map((t) => t.trim()).where((t) => t.isNotEmpty)) {
+    final had = RegExp(r'^version: \S+\+(\d+)', multiLine: true).firstMatch(await run('git', ['show', '$tag:pubspec.yaml']))?[1];
+    if (had != null && int.parse(had) >= code) stop('$tag has number $had already. The number after + in pubspec.yaml must be higher than $had.');
+  }
   final commit = (await run('git', ['rev-parse', 'HEAD'])).trim();
 
   await run('flutter', ['pub', 'get', '--enforce-lockfile']);

@@ -211,6 +211,7 @@ class _Spent extends StatelessWidget {
             const SizedBox(height: 6),
             Text(s.t('in'), style: TextStyle(color: soft, fontSize: 13)),
             Money(sums.income, isIn: true, size: 15, hidden: hidden),
+            if (hidden && !shut && !s.hideMoney) Text(s.t('partHidden'), style: TextStyle(color: soft, fontSize: 12)),
           ],
         ),
         Positioned(

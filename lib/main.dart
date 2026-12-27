@@ -19,7 +19,8 @@ import 'ui/pages/onboarding.dart';
 
 /// Only the visible app may repair a damaged ledger.
 Future<Store> _open({bool repair = false}) async {
-  final s = Store(await Ledger.open(join(await getDatabasesPath(), 'santimmap.db'), repair: repair), const Native());
+  const native = Native();
+  final s = Store(await Ledger.open(join(await getDatabasesPath(), 'santimmap.db'), repair: repair, alone: await native.alone()), native);
   await s.load();
   return s;
 }
@@ -85,7 +86,9 @@ Future<void> backgroundSync() async {
 Future<void> dailySummary() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
-    await sendDaily(await _open());
+    final s = await _open();
+    await sendDaily(s);
+    await s.settled();
   } finally {
     await const Native().backgroundDone();
   }

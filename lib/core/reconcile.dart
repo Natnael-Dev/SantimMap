@@ -23,6 +23,15 @@ int _count(Iterable<Tx> list, [int? known]) {
   return n;
 }
 
+/// A payment is missing, or two messages came in the wrong order: the balances
+/// can fit both. So a message never moves against the time written in it, and the
+/// newest, which no later balance confirms, needs a reason to move.
+bool _mayBeBefore(Tx late, Tx t, {required bool last}) {
+  final written = late.at.millisecondsSinceEpoch != late.seq;
+  if (written && late.at.isAfter(t.at)) return false;
+  return !last || (written && late.at.isBefore(t.at)) || late.seq - t.seq < 120000;
+}
+
 /// The network can deliver messages in the wrong order. A later one is moved
 /// forward only when the bank's own balances then agree better than before.
 List<Tx> _repair(List<Tx> sorted) {
@@ -33,7 +42,7 @@ List<Tx> _repair(List<Tx> sorted) {
       for (var j = i + 1; j < min(i + 8, l.length); j++) {
         final late = l[j];
         if (late.seq - l[i].seq > const Duration(days: 3).inMilliseconds) break;
-        if (late.balance == null || _breaks(known, late)) continue;
+        if (late.balance == null || _breaks(known, late) || !_mayBeBefore(late, l[i], last: j == l.length - 1)) continue;
         // One more is counted, because its check depends on the order before it.
         final now = l.sublist(i, min(j + 2, l.length)), moved = [late, ...now.where((t) => t != late)];
         if (_count(moved, known) < _count(now, known)) {

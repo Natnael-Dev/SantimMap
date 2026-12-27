@@ -8,7 +8,9 @@ class PeoplePage extends StatelessWidget {
   @override
   Widget build(BuildContext c) {
     final s = StoreScope.of(c);
-    final list = s.people.entries.toList()..sort((a, b) => b.value.abs().compareTo(a.value.abs()));
+    final list = s.people.entries.toList()
+      // By name while hidden: the order would tell which one is largest.
+      ..sort((a, b) => s.hideMoney ? a.key.compareTo(b.key) : b.value.abs().compareTo(a.value.abs()));
     return SubPage(
       title: s.t('People'),
       bottom: Big(s.t('addDebt'), () => showDialog<void>(context: c, builder: (_) => const _DebtBox())),
@@ -19,22 +21,18 @@ class PeoplePage extends StatelessWidget {
             key: ValueKey(p.key),
             title: p.key,
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      s.t(
-                        p.value == 0
-                            ? 'even'
-                            : p.value > 0
-                            ? 'owesMe'
-                            : 'iOwe',
-                      ),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+              LabelRow(
+                label: Text(
+                  s.t(
+                    p.value == 0
+                        ? 'even'
+                        : p.value > 0
+                        ? 'owesMe'
+                        : 'iOwe',
                   ),
-                  if (p.value != 0) Money(p.value.abs(), isIn: p.value > 0, size: 20, hidden: s.hideMoney),
-                ],
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                child: p.value == 0 ? const SizedBox() : Money(p.value.abs(), isIn: p.value > 0, size: 20, hidden: s.hideMoney),
               ),
               for (final d in s.debts.where((d) => d.person == p.key))
                 Row(
@@ -42,7 +40,12 @@ class PeoplePage extends StatelessWidget {
                     Expanded(
                       child: Text('${s.day(d.at)}${d.note == null ? '' : ', ${d.note}'}', style: TextStyle(color: Look.of(c).soft, fontSize: 14)),
                     ),
-                    Text(s.hid(fmtSigned(d.amount), s.hideMoney), style: figures(13)),
+                    Tail(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(s.hid(fmtSigned(d.amount), s.hideMoney), style: figures(13)),
+                      ),
+                    ),
                     IconButton(
                       tooltip: s.t('del'),
                       onPressed: () async => await confirmBox(c, s.t('del'), '${p.key}, ${s.hid(fmt(d.amount), s.hideMoney)} ${s.t('birr')}', s.t('del')) ? s.removeDebt(d) : null,

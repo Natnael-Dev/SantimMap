@@ -88,7 +88,7 @@ class SettingsPage extends StatelessWidget {
                 s.t('readOld'),
                 onTap: () async {
                   await s.sync(all: true);
-                  if (c.mounted) say(c, s.t(s.syncFailed ? 'syncFailed' : 'done'));
+                  if (c.mounted) say(c, s.t(s.syncFailed ? 'syncFailed' : 'finished'));
                 },
               ),
           ],
@@ -107,6 +107,11 @@ class SettingsPage extends StatelessWidget {
                   final t = await showTimePicker(
                     context: c,
                     initialTime: TimeOfDay(hour: at ~/ 60, minute: at % 60),
+                    helpText: s.t('dailyAt'),
+                    cancelText: s.t('cancel'),
+                    confirmText: s.t('save'),
+                    hourLabelText: s.t('hour'),
+                    minuteLabelText: s.t('minute'),
                     builder: (d, w) => MediaQuery(data: MediaQuery.of(d).copyWith(alwaysUse24HourFormat: true), child: w!),
                   );
                   if (t == null) return;
@@ -126,32 +131,38 @@ class SettingsPage extends StatelessWidget {
             pick(Icons.dark_mode_rounded, s.t('theme'), 'theme', s.theme, {'system': s.t('system'), 'light': s.t('light'), 'dark': s.t('dark')}),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
+              // The dots go below the word when there is no room beside it.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(s.t('color'), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  ),
-                  for (final e in accents.entries)
-                    Semantics(
-                      button: true,
-                      selected: s.accent == e.key,
-                      label: s.t(e.key),
-                      child: InkResponse(
-                        onTap: () => s.set('accent', e.key),
-                        radius: 24,
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          margin: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: e.value,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: s.accent == e.key ? l.ink : l.edge, width: s.accent == e.key ? 2.5 : 1),
+                  Text(s.t('color'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final e in accents.entries)
+                        Semantics(
+                          button: true,
+                          selected: s.accent == e.key,
+                          label: s.t(e.key),
+                          child: InkResponse(
+                            onTap: () => s.set('accent', e.key),
+                            radius: 24,
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              margin: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: e.value,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: s.accent == e.key ? l.ink : l.edge, width: s.accent == e.key ? 2.5 : 1),
+                              ),
+                              child: s.accent == e.key ? const Icon(Icons.check_rounded, size: 18, color: ink) : null,
+                            ),
                           ),
-                          child: s.accent == e.key ? const Icon(Icons.check_rounded, size: 18, color: ink) : null,
                         ),
-                      ),
-                    ),
+                    ],
+                  ),
                 ],
               ),
             ),

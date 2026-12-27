@@ -19,6 +19,8 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   late bool shut = StoreScope.read(context).lock;
   bool asking = false;
   DateTime? away;
+  // Setting the phone's clock back must not shorten the time away.
+  final watch = Stopwatch();
   bool own = false; // True when the app itself opened what is on screen now.
 
   Store get s => StoreScope.read(context);
@@ -53,12 +55,16 @@ class _LockGateState extends State<LockGate> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused && away == null) {
       away = s.now();
+      watch
+        ..reset()
+        ..start();
       own = s.outside;
     }
     if (state == AppLifecycleState.resumed) {
-      final gone = away == null ? 0 : s.now().difference(away!).inSeconds;
+      final gone = away == null ? 0 : max(s.now().difference(away!).inSeconds, watch.elapsed.inSeconds);
+      final back = away != null && s.now().isBefore(away!);
       // The file picker gets five minutes. A clock that was set back counts as long gone.
-      final late = away != null && (gone < 0 || gone >= (own ? max(300, s.lockAfter) : s.lockAfter));
+      final late = away != null && (back || gone >= (own ? max(300, s.lockAfter) : s.lockAfter));
       away = null;
       if (s.lock && !asking && late) setState(() => shut = true);
       if (shut && !asking) ask();

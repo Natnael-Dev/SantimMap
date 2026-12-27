@@ -156,6 +156,7 @@ final _in = [
 /// Cash given to an M-PESA agent raises the balance, but it is most likely the
 /// person's own cash. It is not counted as income, and the person is asked.
 final _agent = _re('\\byou have (?:successfully )?deposited\\b(?=$_run\\bagent\\b)');
+final _asked = _re(r'\breceived an? (?:\w+ ){0,2}request\b');
 final _airtime = _re('\\breceived (?:your )?$_money (?:\\w+ ){0,2}(?:airtime|bonus|data)\\b');
 final _held = _re(r'\b(?:is|was|been) (?:locked|blocked|held)\b');
 final _loan = _re(r'\b(?:loan|overdraft)\b');
@@ -211,9 +212,11 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   final hasMoney = _anyMoney.hasMatch(t);
 
   Match? first(List<RegExp> rs) => rs.map((r) => r.firstMatch(t)).nonNulls.firstOrNull;
-  if (_airtime.hasMatch(t)) return const Ignored('airtime');
   final agent = bank == Bank.mpesa ? _agent.firstMatch(t) : null;
   final o = first(_out), i = first(_in) ?? agent;
+  // Beside a payment, a gift of airtime makes the message unclear, not worthless.
+  if (o == null && _airtime.hasMatch(t)) return const Ignored('airtime');
+  if (o == null && _asked.hasMatch(t)) return Unclear('direction', balance: _bal(t));
 
   if (o == null && i == null) {
     if (_code.hasMatch(t)) return const Ignored('code');
@@ -309,7 +312,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
           '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!(?:your )?(?:\\w+ )?(?:account|a/?c)\\b|other bank\\b|transaction\\b|pay\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by | to | ref\\b|[,(;]|\$)',
         ).firstMatch(after ? sentence.substring(am!.end) : sentence)?[1];
   }
-  if (isIn && verb == agent) {
+  if (isIn && bank == Bank.mpesa && _re(r'\bagent\b').hasMatch('$lead $sentence')) {
     category = 'transfer';
     warning ??= 'agent';
   }

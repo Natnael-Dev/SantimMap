@@ -19,6 +19,9 @@ import java.time.LocalDate
 
 /** Calls that work with or without a screen. Message text is never logged. */
 object Shared {
+    /** How many parts of the app run Dart code now, with or without a screen. Main thread only. */
+    var engines = 0
+
     fun canRead(c: Context) = c.checkSelfPermission(Manifest.permission.READ_SMS) == PackageManager.PERMISSION_GRANTED
 
     fun normal(s: String) = s.lowercase().replace(Regex("\\s+"), "")
@@ -33,11 +36,15 @@ object Shared {
             }
             "senders" -> work(result) { senders(c) }
             "notify" -> {
-                notify(c, call.argument<String>("title")!!, call.argument<String>("text")!!, call.argument<String>("kind")!!)
-                result.success(null)
+                result.success(notify(c, call.argument<String>("title")!!, call.argument<String>("text")!!, call.argument<String>("kind")!!))
             }
             "setDaily" -> {
                 Daily.set(c, call.argument<Boolean>("on")!!, call.argument<Int>("minutes")!!)
+                result.success(null)
+            }
+            "alone" -> result.success(engines == 1)
+            "clearNotices" -> {
+                c.getSystemService(NotificationManager::class.java).cancelAll()
                 result.success(null)
             }
             "dailyState" -> result.success(Daily.state(c))
@@ -95,7 +102,7 @@ object Shared {
         return count.map { mapOf("name" to it.key, "count" to it.value, "last" to last[it.key]!!) }
     }
 
-    private fun notify(c: Context, title: String, text: String, kind: String) {
+    private fun notify(c: Context, title: String, text: String, kind: String): Boolean {
         val m = c.getSystemService(NotificationManager::class.java)
         val (id, name) = when (kind) {
             "daily" -> 2 to R.string.channel_daily
@@ -103,13 +110,17 @@ object Shared {
             else -> 1 to R.string.channel
         }
         m.createNotificationChannel(NotificationChannel(kind, c.getString(name), NotificationManager.IMPORTANCE_DEFAULT))
-        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        if (kind == "daily" && !Daily.claim(c)) return
+        if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        // What Android will not show does not count as told.
+        if (!m.areNotificationsEnabled() || m.getNotificationChannel(kind)?.importance == NotificationManager.IMPORTANCE_NONE) return false
+        // Already told today by another part of the app.
+        if (kind == "daily" && !Daily.claim(c)) return true
         val hidden = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_mark).setContentTitle(c.getString(R.string.app_name)).build()
         val n = Notification.Builder(c, kind).setSmallIcon(R.drawable.ic_mark).setContentTitle(title)
             .setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(hidden).setAutoCancel(true).setContentIntent(open(c))
         if (text.isNotEmpty()) n.setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
         m.notify(id, n.build())
+        return true
     }
 
     fun open(c: Context): PendingIntent =

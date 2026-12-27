@@ -32,10 +32,25 @@ class Native {
   Future<bool> unlock(String title) async => await _c.invokeMethod<bool>('unlock', {'title': title}) ?? false;
   Future<void> setPrivate(bool on) => _c.invokeMethod('setPrivate', {'on': on});
   Future<void> openLink(String url) => _c.invokeMethod('openLink', {'url': url});
-  Future<void> notify(String title, String text, {String kind = 'payments'}) => _c.invokeMethod('notify', {'title': title, 'text': text, 'kind': kind});
+
+  /// False when Android did not show it.
+  Future<bool> notify(String title, String text, {String kind = 'payments'}) async => await _c.invokeMethod<bool>('notify', {'title': title, 'text': text, 'kind': kind}) ?? false;
+
+  /// True when no other part of the app is running.
+  Future<bool> alone() async => await _c.invokeMethod<bool>('alone') ?? false;
 
   /// 'exact', 'late' when Android may delay it, or 'blocked' when notifications are off.
   Future<String> dailyState() async => await _c.invokeMethod<String>('dailyState') ?? 'late';
+  Future<void> clearNotices() async {
+    try {
+      await _c.invokeMethod('clearNotices');
+    } on PlatformException {
+      // The messages stay until they are swiped away.
+    } on MissingPluginException {
+      // The same.
+    }
+  }
+
   Future<void> openExactTime() => _c.invokeMethod('openExactTime');
 
   /// Wakes the app every day at [minutes] after midnight, Ethiopian time.

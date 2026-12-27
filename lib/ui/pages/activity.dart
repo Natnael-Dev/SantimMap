@@ -64,7 +64,8 @@ class _ActivityPageState extends State<ActivityPage> {
             'month' => 'hideMonth',
             _ => null,
           };
-    final viewShut = (view == 'hideWeek' && s.hideWeek) || (view == 'hideMonth' && s.hideMonth), masked = viewShut || s.hidesSum(all);
+    final viewShut = (view == 'hideWeek' && s.hideWeek) || (view == 'hideMonth' && s.hideMonth), part = view == null && (want.isNotEmpty || span == 'all') && s.touchesHidden(list);
+    final masked = viewShut || part || s.hidesSum(all);
     final top = [
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 16, 12),
@@ -130,7 +131,7 @@ class _ActivityPageState extends State<ActivityPage> {
             InOut(all, size: 22, hidden: masked),
             const Hair(),
             Line(s.t('net'), s.hid(fmtSigned(net), masked), strong: true),
-            if (masked && !viewShut && !s.hideMoney) Text(s.t('partHidden'), style: TextStyle(color: l.soft, fontSize: 13)),
+            if (masked && !viewShut && !s.hideMoney) Text(s.t(part ? 'viewHidden' : 'partHidden'), style: TextStyle(color: l.soft, fontSize: 13)),
           ],
         ),
     ];

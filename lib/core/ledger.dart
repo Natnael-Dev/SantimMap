@@ -133,57 +133,104 @@ class Ledger {
   Ledger(this.db);
   final Database db;
 
-  /// Opens the ledger. With [repair], a damaged file is set aside, never deleted,
-  /// and everything that can still be read moves to a new one. The key
-  /// `recovered` then tells the person.
-  static Future<Ledger> open(String path, {DatabaseFactory? factory, int version = ledgerVersion, Map<int, Step> steps = ledgerSteps, bool repair = true}) async {
-    final f = factory ?? databaseFactory;
-    final old = await _storedVersion(path);
-    if (old > version) throw NewerData();
-    // Android deletes a damaged database when it is opened for writing. So the
-    // file is checked first, in a way that only reads.
-    final healthy = await _healthy(f, path);
-    if (healthy != false && old > 0 && old < version) await _copy(path, '$path.v$old');
-    if (healthy == true) return Ledger(await _connect(f, path, version, steps));
-    var bad = path;
-    if (healthy == null) {
-      // It cannot be read alone, for example when a write was cut off. Opening it
-      // mends that, but it is copied first in case the file is damaged as well.
-      await _copy(path, bad = '$path.before');
-      var replaced = false;
-      Database? db;
-      try {
-        db = await _connect(f, path, version, steps, onNew: () => replaced = true);
-        if (!replaced && await _sound(db)) {
-          await _delete(bad);
-          return Ledger(db);
-        }
-      } on DatabaseException catch (e) {
-        if (!_isDamage(e)) rethrow;
+  /// Opens the ledger. With [repair], everything that can still be read in a
+  /// damaged file moves to a new one, and the damaged file is kept beside it. The
+  /// key `recovered` then tells the person.
+  ///
+  /// Android deletes a damaged database that is opened for writing. So the file
+  /// itself is opened that way only after it, or a mended copy, was found sound.
+  /// [alone] says that no other part of the app has it open. What a part that was
+  /// stopped left half done is then undone; otherwise every later read would wait.
+  static Future<Ledger> open(
+    String path, {
+    DatabaseFactory? factory,
+    int version = ledgerVersion,
+    Map<int, Step> steps = ledgerSteps,
+    bool repair = true,
+    bool alone = false,
+  }) async {
+    final f = factory ?? databaseFactory, fresh = '$path.fresh', copy = '$path.before';
+    // An earlier repair ended after the damaged file was kept and taken away.
+    if (File(fresh).existsSync()) {
+      if (File(path).existsSync()) {
+        await _delete(fresh);
+      } else {
+        await _delete(path);
+        await File(fresh).rename(path);
       }
-      await db?.close();
     }
-    if (!repair) throw const DamagedLedger();
+    var old = await _storedVersion(path);
+    if (old > version) throw NewerData();
+    var sound = await _healthy(f, path), from = path;
+    if (sound == null) {
+      // A write was cut off. Mending needs writing, so it is tried on a copy.
+      from = await _mend(f, path, copy) ? copy : path;
+      sound = from == copy && await _healthy(f, copy) == true;
+      if (sound) old = await _storedVersion(copy);
+    }
+    if (sound) {
+      if (old > 0 && old < version) await _copy(from, '$path.v$old');
+      await _delete(copy);
+      return Ledger(await _connect(f, path, version, steps, alone: alone));
+    }
+    if (!repair) {
+      await _delete(copy);
+      throw const DamagedLedger();
+    }
+    if (from == path) {
+      // Without the half written part, what is there can at least be read.
+      await _delete(copy);
+      await File(path).copy(copy);
+    }
+    final l = Ledger(await _connect(f, fresh, version, steps));
+    try {
+      await l._salvage(f, copy);
+    } finally {
+      await l.db.close();
+    }
     var aside = '$path.damaged';
     for (var n = 2; File(aside).existsSync(); n++) {
       aside = '$path.damaged$n';
     }
-    if (bad != path) await _delete(path);
-    for (final end in _parts) {
-      if (File('$bad$end').existsSync()) await File('$bad$end').rename('$aside$end');
-    }
-    final fresh = Ledger(await _connect(f, path, version, steps));
-    await fresh._salvage(f, aside);
-    return fresh;
+    // In this order, ending at any point leaves either the damaged file whole or
+    // the new one complete.
+    await _copy(path, aside);
+    await _delete(path);
+    await File(fresh).rename(path);
+    await _delete(fresh);
+    await _delete(copy);
+    return Ledger(await _connect(f, path, version, steps, alone: alone));
   }
 
-  static Future<Database> _connect(DatabaseFactory f, String path, int version, Map<int, Step> steps, {void Function()? onNew}) => f.openDatabase(
+  /// Makes a copy and lets SQLite undo the write that was cut off in it. False
+  /// when nothing useful is left of the copy.
+  static Future<bool> _mend(DatabaseFactory f, String path, String copy) async {
+    await _delete(copy);
+    await _copy(path, copy);
+    Database? d;
+    try {
+      d = await f.openDatabase(copy, options: OpenDatabaseOptions(singleInstance: false));
+      await d.rawQuery('SELECT count(*) FROM sqlite_master');
+    } on DatabaseException {
+      return false;
+    } finally {
+      try {
+        await d?.close();
+      } on DatabaseException {
+        // It is only a copy.
+      }
+    }
+    // Android may have put an empty file in its place.
+    return File(copy).existsSync() && (await _storedVersion(copy) > 0 || await _storedVersion(path) == 0);
+  }
+
+  static Future<Database> _connect(DatabaseFactory f, String path, int version, Map<int, Step> steps, {bool alone = false}) => f.openDatabase(
     path,
     options: OpenDatabaseOptions(
       version: version,
+      rollbackActiveTransactionOnOpen: alone,
       onConfigure: (d) => d.execute('PRAGMA foreign_keys = ON'),
       onCreate: (d, _) async {
-        onNew?.call();
         for (final s in _schema) {
           await d.execute(s);
         }
@@ -215,6 +262,8 @@ class Ledger {
       d = await f.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
       return await _sound(d);
     } on DatabaseException catch (e) {
+      // Somebody else is writing now, so it is in use and not cut off.
+      if ('$e'.toLowerCase().contains('locked') || '$e'.toLowerCase().contains('busy')) return true;
       return _isDamage(e) ? false : null;
     } finally {
       try {

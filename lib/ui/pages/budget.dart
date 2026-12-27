@@ -22,12 +22,12 @@ class _BudgetPageState extends State<BudgetPage> {
     final masked = s.hidesMonth;
     String m(int v) => s.hid(whole(v), masked);
     Future<void> edit() async {
-      final v = await askAmount(c, s.t('limit'), initial: limit, other: limit == null ? null : s.t('removeLimit'));
+      final v = await askAmount(c, s.t('limit'), initial: masked ? null : limit, other: limit == null ? null : s.t('removeLimit'));
       if (v != null) await s.set('limit', v < 0 ? '' : '$v');
     }
 
     Future<void> cap(String id) async {
-      final v = await askAmount(c, '${s.t('capFor')} ${s.cat(id)}', initial: caps[id], other: caps[id] == null ? null : s.t('removeLimit'));
+      final v = await askAmount(c, '${s.t('capFor')} ${s.cat(id)}', initial: masked ? null : caps[id], other: caps[id] == null ? null : s.t('removeLimit'));
       if (v != null) await s.setCap(id, v < 0 ? null : v);
     }
 

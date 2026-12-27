@@ -53,10 +53,25 @@ void main() {
       ('money that comes back', Bank.cbe, 'ETB 500.00 has been reversed to your account 1*****0001. Balance ETB 1,400.00', 'reversed'),
       ('a wallet deposit to a bank', Bank.mpesa, 'Dear Example, you have deposited 200.00 Birr to Example Bank. Your M-PESA balance is 40.00 Birr.', 'direction'),
       ('two directions', Bank.boa, 'Your account 1***0001 was credited with ETB 500.00 by salary. You have paid ETB 5.00 as fee. Balance: ETB 495.00', 'direction'),
+      (
+        'a payment with a gift of airtime',
+        Bank.telebirr,
+        'You have paid ETB 100.00 to Example Shop. You have received 5.00 Birr bonus airtime. Your balance is ETB 50.00.',
+        'direction',
+      ),
+      ('a request for money', Bank.telebirr, 'You have received a request of ETB 500.00 from Example Person. Your balance is ETB 50.00.', 'direction'),
       ('a number too large', Bank.cbe, 'Dear xyz your Account 1*****0001 has been debited with ETB 99999999999999999999.00. Balance ETB 5.00.', 'amount'),
     ]) {
       test(name, () => expect(parseSms(bank, text, at), isA<Unclear>().having((u) => u.reason, 'reason', reason)));
     }
+    test('cash from an M-PESA agent is asked about, not counted as income', () {
+      for (final text in [
+        'Dear Example, you have received 500.00 Birr from Agent 1234 Example Shop. Transaction number EXA0000007. Your M-PESA balance is 540.00 Birr.',
+        'Dear Example, you have received 500.00 Birr cash deposit by agent Example Shop. Your M-PESA balance is 540.00 Birr.',
+      ]) {
+        expect(parseSms(Bank.mpesa, text, at), isA<Payment>().having((p) => (p.category, p.warning), 'kind', ('transfer', 'agent')), reason: text);
+      }
+    });
     test('and never taken as a payment', () {
       for (final text in [
         'Dear customer, ETB 500.00 will be debited from your account on 30/12/2026 for loan repayment.',

@@ -211,6 +211,9 @@ class Store extends ChangeNotifier {
 
   Future<void> maskAccount(int id, bool on) => set('masked', jsonEncode([..._masked.where((x) => x != '$id'), if (on) '$id']));
 
+  /// True when [list] holds payments of a week or month that is hidden.
+  bool touchesHidden(Iterable<Tx> list) => list.any((t) => (hideWeek && thisWeek.contains(t.at)) || (hideMonth && period.contains(t.at)));
+
   int get balance => balances.values.fold(0, (a, b) => a + b);
   int? get left => limit == null ? null : limit! - month.spent;
   int get daysLeft => max(1, period.daysLeft(now()));
@@ -270,7 +273,11 @@ class Store extends ChangeNotifier {
     week = sumsOf(thisWeek);
     today = sumsOf(Period.day(now()));
     _balances(all);
-    pairs = findPairs(txs, skip: _dismissed);
+    // Both sides of a pair are equal, so one side that shows would tell the hidden one.
+    pairs = [
+      for (final p in findPairs(txs, skip: _dismissed))
+        if (!accountMasked(p.from.accountId) && !accountMasked(p.to.accountId)) p,
+    ];
     notifyListeners();
     unawaited(_widget());
   }
@@ -300,6 +307,8 @@ class Store extends ChangeNotifier {
     await ledger.put(k, v);
     _kv = {..._kv, k: v};
     _derive();
+    // Messages that are already on the screen may hold what is hidden now.
+    if (k == 'masked' || (v == '1' && const {'hide', 'hideWeek', 'hideMonth'}.contains(k))) unawaited(native.clearNotices());
   }
 
   Future<void> dismiss(String id) => set('dismissed', jsonEncode([..._dismissed, id]));
@@ -309,6 +318,9 @@ class Store extends ChangeNotifier {
 
   /// Reads new messages from the phone's inbox. The inbox is the source, so a
   /// payment that came while the app was closed is never lost.
+  /// Ends when nothing is being read any more.
+  Future<void> settled() async => _sync;
+
   Future<void> sync({bool all = false}) async {
     // A short read that is running does not stand in for reading everything.
     while (all && _sync != null && !_syncAll) {

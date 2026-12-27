@@ -27,6 +27,7 @@ class FakeNative extends Native {
   @override
   Future<List<RawSms>> readInbox(List<String> senders, int since) async {
     reads++;
+    onRead?.call();
     return [
       for (final m in inbox)
         if (m.at >= since && senders.contains(normalSender(m.sender))) m,
@@ -42,12 +43,21 @@ class FakeNative extends Native {
   ];
   final told = <(String, String, String)>[];
   @override
-  Future<void> notify(String title, String text, {String kind = 'payments'}) async => told.add((kind, title, text));
+  Future<bool> notify(String title, String text, {String kind = 'payments'}) async {
+    if (shows) told.add((kind, title, text));
+    return shows;
+  }
+
+  /// Whether Android shows messages. [onRead] runs while the inbox is read.
+  bool shows = true;
+  void Function()? onRead;
   (bool, int)? plan;
   @override
   Future<void> setDaily(bool on, int minutes) async => plan = (on, minutes);
   String daily = 'exact';
-  int exactAsked = 0;
+  int exactAsked = 0, cleared = 0;
+  @override
+  Future<void> clearNotices() async => cleared++;
   @override
   Future<String> dailyState() async => daily;
   @override

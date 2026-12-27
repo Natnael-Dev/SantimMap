@@ -4,7 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:santimmap/core/backup.dart';
 import 'package:santimmap/core/ledger.dart';
+// ignore_for_file: implementation_imports
+import 'package:sqflite_common_ffi/src/sqflite_import.dart' show buildDatabaseFactory;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite_common_ffi/src/method_call.dart';
+import 'package:sqflite_common_ffi/src/database_factory_ffi_io.dart';
 
 import 'fixtures.dart';
 import 'support.dart';
@@ -30,23 +34,48 @@ void spoil(String path, List<int> pages) {
   raf.closeSync();
 }
 
-/// Notes each damaged file that is opened for writing.
+/// Does what Android does and the library for tests does not: a damaged database
+/// that is opened for writing is deleted, and an empty one takes its place. The
+/// real one only does so when it meets the damage, so this is the worst case.
 class _Android implements DatabaseFactory {
-  _Android(this.real, this.log);
+  _Android(this.real);
   final DatabaseFactory real;
-  final List<String> log;
+  final deleted = <String>[];
   @override
   Future<Database> openDatabase(String path, {OpenDatabaseOptions? options}) async {
-    if (options?.readOnly != true && File(path).existsSync()) {
-      final d = await real.openDatabase(path, options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
-      if ((await d.rawQuery('PRAGMA quick_check(1)')).first.values.first != 'ok') log.add(path);
-      await d.close();
+    if (options?.readOnly != true && File(path).existsSync() && File(path).lengthSync() > 0) {
+      var good = false;
+      try {
+        final d = await real.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
+        good = (await d.rawQuery('PRAGMA quick_check(1)')).first.values.first == 'ok';
+        await d.close();
+      } on DatabaseException {
+        // Damaged.
+      }
+      if (!good) {
+        deleted.add(path);
+        for (final end in ['', '-journal']) {
+          if (File('$path$end').existsSync()) File('$path$end').deleteSync();
+        }
+      }
     }
     return real.openDatabase(path, options: options);
   }
 
   @override
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+/// A mended copy, to look at.
+Future<String> _whole(String path) async {
+  final copy = tempDb();
+  for (final end in ['', '-journal']) {
+    File('$path$end').copySync('$copy$end');
+  }
+  await (await f.openDatabase(copy, options: OpenDatabaseOptions(singleInstance: false))
+        ..rawQuery('SELECT count(*) FROM sqlite_master'))
+      .close();
+  return copy;
 }
 
 void main() {
@@ -134,20 +163,18 @@ void main() {
       await again.db.close();
     });
 
-    // Android's own behaviour, which the library for tests does not have.
     test('is not opened for writing before it was set aside', () async {
       final path = await filled();
       spoil(path, [File(path).lengthSync() ~/ 8192]);
-      final log = <String>[];
-      final l = await Ledger.open(path, factory: _Android(f, log));
-      expect(log, isEmpty, reason: 'Android would have deleted these');
+      final phone = _Android(f), l = await Ledger.open(path, factory: phone);
+      expect(phone.deleted, isEmpty);
       expect((await l.txs()).length, greaterThan(100));
       await l.db.close();
     });
 
-    test('after a write that was cut off is mended without a copy left behind', () async {
+    /// What a phone leaves when the battery dies in the middle of a write.
+    Future<String> cutOff() async {
       final path = await filled();
-      // What a phone leaves when the battery dies in the middle of a write.
       final d = await f.openDatabase(path, options: OpenDatabaseOptions(singleInstance: false));
       await d.execute('PRAGMA cache_size = 1');
       await d.execute('BEGIN');
@@ -159,11 +186,98 @@ void main() {
       await d.execute('ROLLBACK');
       await d.close();
       expect(File('$cut-journal').lengthSync(), greaterThan(0));
-      final l = await openLedger(cut);
+      return cut;
+    }
+
+    /// The index of messages seen is made anew, so damage there costs nothing.
+    Future<void> spoilSeen(String path) async {
+      final d = await f.openDatabase(await _whole(path), options: OpenDatabaseOptions(readOnly: true, singleInstance: false));
+      final page = (await d.rawQuery("SELECT rootpage FROM sqlite_master WHERE name = 'seen'")).first.values.first as int;
+      await d.close();
+      spoil(path, [page - 1]);
+    }
+
+    test('after a write that was cut off is mended without a copy left behind', () async {
+      final cut = await cutOff(), phone = _Android(f), l = await Ledger.open(cut, factory: phone);
+      expect(phone.deleted, isEmpty);
       expect((await l.kv())['recovered'], isNull);
       expect(await l.txs(), hasLength(401));
       expect((await l.txs()).every((t) => t.note == null), isTrue);
       expect(File('$cut.before').existsSync(), isFalse);
+      await l.db.close();
+    });
+
+    test('with a write cut off and a bad page as well keeps what can be read', () async {
+      final cut = await cutOff();
+      await spoilSeen(cut);
+      final l = await openLedger(cut);
+      expect((await l.kv())['recovered'], '1');
+      expect((await l.kv())['limit'], '500000');
+      expect(await l.txs(), hasLength(401));
+      expect((await l.txs()).every((t) => t.note == null), isTrue);
+      await l.db.close();
+    });
+
+    test('the same, when Android deletes even the copy', () async {
+      final cut = await cutOff();
+      await spoilSeen(cut);
+      final phone = _Android(f), l = await Ledger.open(cut, factory: phone);
+      expect(phone.deleted, isNot(contains(cut)));
+      expect((await l.kv())['recovered'], '1');
+      expect((await l.kv())['limit'], '500000');
+      final got = await l.txs();
+      expect(got.length, greaterThan(200));
+      expect(got.any((t) => t.party == 'By hand'), isTrue);
+      await l.db.close();
+    });
+
+    test('in the background nothing is emptied, and the app still repairs it later', () async {
+      final cut = await cutOff();
+      await spoilSeen(cut);
+      final before = File(cut).readAsBytesSync();
+      await expectLater(Ledger.open(cut, factory: _Android(f), repair: false), throwsA(isA<DamagedLedger>()));
+      expect(File(cut).readAsBytesSync(), before);
+      expect(File('$cut-journal').existsSync(), isTrue);
+      final l = await Ledger.open(cut, factory: _Android(f));
+      expect((await l.kv())['recovered'], '1');
+      expect((await l.txs()).length, greaterThan(200));
+      await l.db.close();
+    });
+
+    test('is not lost when the repair itself is cut off', () async {
+      // Ended while the new file was being filled.
+      final a = await filled();
+      spoil(a, [File(a).lengthSync() ~/ 8192]);
+      File('$a.fresh').writeAsStringSync('half');
+      var l = await openLedger(a);
+      final kept = (await l.txs()).length;
+      expect(kept, greaterThan(100));
+      await l.db.close();
+      // Ended after the damaged file was taken away, before the new one had its name.
+      File(a).renameSync('$a.fresh');
+      File('$a-journal').writeAsStringSync('left over from the damaged file');
+      l = await openLedger(a);
+      expect(await l.txs(), hasLength(kept));
+      expect((await l.kv())['recovered'], '1');
+      expect(File('$a.fresh').existsSync(), isFalse);
+      await l.db.close();
+    });
+
+    test('a part of the app that was stopped in the middle does not block the next', () async {
+      final path = tempDb();
+      // Two Dart sides over one connection, as on Android.
+      DatabaseFactory side({bool left = false}) => buildDatabaseFactory(
+        invokeMethod: (method, [args]) async {
+          final r = await ffiMethodCallHandleNoIsolate(FfiMethodCall(method, args));
+          // Android's library tells about a transaction that was left open.
+          return left && method == 'openDatabase' ? {...r! as Map, 'recovered': true, 'recoveredInTransaction': true} : r;
+        },
+      );
+      final first = await Ledger.open(path, factory: side());
+      await first.db.execute('BEGIN IMMEDIATE'); // This side ends here. The connection stays.
+      final l = await Ledger.open(path, factory: side(left: true), alone: true).timeout(const Duration(seconds: 5));
+      await l.ingest([sms(1)]).timeout(const Duration(seconds: 5));
+      expect(await l.txs(), hasLength(1));
       await l.db.close();
     });
 

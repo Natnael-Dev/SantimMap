@@ -174,7 +174,11 @@ shot('01-old-version')
 ok('1.1.0 reads a message', '100' in words())
 
 print(adb('install', '-r', NEW))
-sh(f'am start -W -n {APP}/.MainActivity')
+time.sleep(10)  # Android ends the old version and tells the new one about the update.
+try:
+    print(sh(f'am start -W -n {APP}/.MainActivity', timeout=60))
+except subprocess.TimeoutExpired:
+    fail('the new version does not start after the update')
 find('All accounts')
 shot('02-upgraded')
 ok('the payment is still there after the update', '100' in words(), sh(f'dumpsys package {APP} | grep versionName').strip())

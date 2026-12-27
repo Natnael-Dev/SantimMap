@@ -21,6 +21,8 @@ class SmsReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
         SyncJob.plan(c)
+        // Android 12 drops exact alarms without a word when the right to them is taken away.
+        Daily.plan(c)
     }
 }
 
@@ -65,14 +67,14 @@ class SyncJob : JobService() {
     }
 
     override fun onStopJob(p: JobParameters): Boolean {
-        run?.stop()
+        run?.leave()
         ended()
         return true
     }
 }
 
 /** Runs one Dart function without a screen, then tells the caller. */
-class Headless(c: Context, entry: String, private val done: () -> Unit) {
+class Headless(c: Context, entry: String, private var done: (() -> Unit)?) {
     private var engine: FlutterEngine? = null
 
     init {
@@ -81,21 +83,33 @@ class Headless(c: Context, entry: String, private val done: () -> Unit) {
         loader.ensureInitializationComplete(c, null)
         val e = FlutterEngine(c)
         engine = e
+        Shared.engines++
         MethodChannel(e.dartExecutor.binaryMessenger, "santimmap/native").setMethodCallHandler { call, result ->
             if (call.method == "backgroundDone") {
                 result.success(null)
                 if (engine != null) {
                     stop()
-                    done()
+                    done?.invoke()
                 }
             } else Shared.handle(c, call, result)
         }
         e.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint(loader.findAppBundlePath(), entry))
     }
 
-    fun stop() {
-        val e = engine
+    /**
+     * Android's time for this work is over. It is not cut off, because that could
+     * leave the database in the middle of a change. It ends by itself, unheard.
+     */
+    fun leave() {
+        done = null
+    }
+
+    private fun stop() {
+        val e = engine ?: return
         engine = null
-        Handler(Looper.getMainLooper()).post { e?.destroy() }
+        Handler(Looper.getMainLooper()).post {
+            e.destroy()
+            Shared.engines--
+        }
     }
 }

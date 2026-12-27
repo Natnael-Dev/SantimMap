@@ -35,6 +35,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(engine: FlutterEngine) {
         super.configureFlutterEngine(engine)
+        Shared.engines++
         val c = MethodChannel(engine.dartExecutor.binaryMessenger, "santimmap/native")
         channel = c
         c.setMethodCallHandler { call, result ->
@@ -82,6 +83,11 @@ class MainActivity : FlutterActivity() {
                 else -> Shared.handle(applicationContext, call, result)
             }
         }
+    }
+
+    override fun cleanUpFlutterEngine(engine: FlutterEngine) {
+        super.cleanUpFlutterEngine(engine)
+        Shared.engines--
     }
 
     /** The phone's own fingerprint, face or PIN check. */

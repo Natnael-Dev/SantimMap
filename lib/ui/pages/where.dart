@@ -42,6 +42,8 @@ class _WherePageState extends State<WherePage> {
       decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)),
     );
     final last = cur.contains(s.now());
+    final large = largeText(c);
+    Widget label(String k) => Text(s.cat(k == 'unsorted' ? null : k), style: const TextStyle(fontWeight: FontWeight.w600));
     return SubPage(
       title: s.t('Where'),
       action: Eye(round: true, shut: shut, name: s.t(weekly ? 'week' : 'month'), onTap: () => s.set(key, shut ? '0' : '1')),
@@ -98,13 +100,19 @@ class _WherePageState extends State<WherePage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
+                          // With large text the amount gets a line of its own.
+                          Flex(
+                            direction: large ? Axis.vertical : Axis.horizontal,
+                            crossAxisAlignment: large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
                             children: [
-                              Expanded(
-                                child: Text(s.cat(x.key == 'unsorted' ? null : x.key), style: const TextStyle(fontWeight: FontWeight.w600)),
+                              large ? label(x.key) : Expanded(child: label(x.key)),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!masked) Text('${(x.value * 100 / sums.spent).round()}%  ', style: TextStyle(color: l.soft, fontSize: 14)),
+                                  if (large) Flexible(child: Money(x.value, isIn: false, size: 15, hidden: masked)) else Money(x.value, isIn: false, size: 15, hidden: masked),
+                                ],
                               ),
-                              if (!masked) Text('${(x.value * 100 / sums.spent).round()}%  ', style: TextStyle(color: l.soft, fontSize: 14)),
-                              Tail(child: Money(x.value, isIn: false, size: 15, hidden: masked)),
                             ],
                           ),
                           const SizedBox(height: 6),

@@ -67,18 +67,17 @@ class BankCard extends StatelessWidget {
       'month' => s.hideMonth,
       _ => false,
     };
-    final shut = view || (a == null ? s.hideMoney : s.hidesAccount(a.id)), masked = shut || s.hidesSum(sums);
-    void eye() {
-      if (view && !(a == null ? s.hideMoney : s.accountMasked(a.id))) {
-        s.set(s.cardSpan == 'week' ? 'hideWeek' : 'hideMonth', '0');
-      } else if (a == null) {
-        s.set('hide', s.hideMoney ? '0' : '1');
-      } else {
-        s.maskAccount(a.id, !s.accountMasked(a.id));
-      }
-    }
+    final shut = a == null ? s.hideMoney : s.hidesAccount(a.id), masked = shut || view || s.hidesSum(sums);
+    // The eye is only about its own account. The words say when the week or the
+    // month is what hides the amounts.
+    void eye() => a == null ? s.set('hide', s.hideMoney ? '0' : '1') : s.maskAccount(a.id, !s.accountMasked(a.id));
+    final why = shut || !masked
+        ? ''
+        : view
+        ? ', ${s.t('hidden')}'
+        : '. ${s.t('partHidden')}';
 
-    return Semantics(
+    final card = Semantics(
       container: true,
       button: onTap != null,
       child: AspectRatio(
@@ -100,7 +99,8 @@ class BankCard extends StatelessWidget {
                 child: SizedBox(
                   width: 320,
                   height: 320 * 53.98 / 85.6,
-                  child: MediaQuery.withNoTextScaling(
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -111,7 +111,7 @@ class BankCard extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _head(s, a, shut, eye),
+                                _head(s, a),
                                 const Spacer(),
                                 Text(
                                   s.t(switch (s.cardSpan) {
@@ -119,7 +119,7 @@ class BankCard extends StatelessWidget {
                                         'month' => 'thisMonth',
                                         _ => 'today',
                                       }) +
-                                      (masked && !shut ? '. ${s.t('partHidden')}' : ''),
+                                      why,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: Color(0xFF565862), fontSize: 14, fontWeight: FontWeight.w600),
@@ -141,9 +141,20 @@ class BankCard extends StatelessWidget {
         ),
       ),
     );
+    // On top of the card and not scaled with it, so it is always large enough to tap.
+    return Stack(
+      children: [
+        card,
+        Positioned(
+          top: 8,
+          right: 8,
+          child: Eye(shut: shut, all: a == null, name: a == null ? s.t('allMoney') : s.accountName(a), onTap: eye, color: ink),
+        ),
+      ],
+    );
   }
 
-  Widget _head(Store s, Account? a, bool shut, VoidCallback eye) => Row(
+  Widget _head(Store s, Account? a) => Row(
     children: [
       if (a != null) ...[BankLogo(a.bank, size: 32), const SizedBox(width: 10)],
       Expanded(
@@ -160,7 +171,7 @@ class BankCard extends StatelessWidget {
           semanticsLabel: a.digits,
           style: figures(13, color: ink),
         ),
-      Eye(shut: shut, all: a == null, name: a == null ? s.t('allMoney') : s.accountName(a), onTap: eye, color: ink),
+      const SizedBox(width: 44, height: 48),
     ],
   );
 

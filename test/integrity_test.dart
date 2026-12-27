@@ -45,6 +45,25 @@ void main() {
       expect(s.balance, 8000);
       expect(s.gaps, isEmpty);
     });
+    test('a payment without a message is not explained away by the newest one', () async {
+      String m(bool isIn, String amount, String bal, String time) =>
+          'Dear xyz your Account 1*****0001 has been ${isIn ? 'credited' : 'debited'} with ETB $amount on 25/12/2026 at $time. Your Current Balance is ETB $bal.';
+      final day = DateTime(2026, 12, 25);
+      int at(int h) => day.add(Duration(hours: h, seconds: 20)).millisecondsSinceEpoch;
+      for (final timed in [true, false]) {
+        String text(String x) => timed ? x : x.replaceFirst(RegExp(r' on 25/12/2026 at [\d:]+'), '');
+        final l = await openLedger();
+        await l.ingest([
+          RawSms('CBE', text(m(true, '10.00', '1000.00', '08:00:00')), at(8)),
+          RawSms('CBE', text(m(false, '100.00', '800.00', '09:00:00')), at(9)), // Another 100 went out unseen.
+          RawSms('CBE', text(m(true, '200.00', '1000.00', '10:00:00')), at(10)),
+          RawSms('CBE', text(m(false, '100.00', '900.00', '11:00:00')), at(11)),
+        ]);
+        final s = await openStore(FakeNative(), ledger: l);
+        expect(s.balance, 90000, reason: 'timed: $timed');
+        expect(s.gaps.single.amount, -10000, reason: 'timed: $timed');
+      }
+    });
     test('a real gap is not explained away', () async {
       final l = await openLedger();
       await l.ingest([

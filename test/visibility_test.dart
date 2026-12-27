@@ -3,11 +3,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:santimmap/core/ledger.dart';
 import 'package:santimmap/core/store.dart';
 import 'package:santimmap/main.dart';
+import 'package:santimmap/ui/bank_card.dart';
 import 'package:santimmap/ui/kit.dart';
 import 'package:santimmap/ui/notices.dart';
 import 'package:santimmap/ui/pages/accounts.dart';
 import 'package:santimmap/ui/pages/budget.dart';
 import 'package:santimmap/ui/pages/check.dart';
+import 'package:santimmap/ui/pages/people.dart';
 import 'package:santimmap/ui/pages/sort.dart';
 import 'package:santimmap/ui/pages/where.dart';
 import 'package:santimmap/ui/shell.dart';
@@ -125,7 +127,7 @@ void main() {
       await s.set('limit', '340000');
       await budgetAlert(s);
     });
-    expect(native.told, hasLength(2));
+    expect(native.told, hasLength(1), reason: 'the daily one. A message about the budget would tell how full it is');
     expect('${native.told}', isNot(contains(RegExp(r'\d'))));
     await end(t);
   });
@@ -188,6 +190,84 @@ void main() {
     await t.runAsync(() => s.maskAccount(cbe.id, true));
     expect((s.hidesToday, s.hidesWeek, s.hidesMonth), (false, false, true), reason: 'CBE paid on the 2nd only');
     expect(s.hidesPerDay, isTrue, reason: 'it uses the money held');
+    await end(t);
+  });
+
+  testWidgets('an order, a filled box or the other half of a transfer tells nothing', (t) async {
+    // The same amount leaves the hidden account and comes into the other one.
+    await start(
+      t,
+      messages: [
+        ...inbox,
+        RawSms(
+          '127',
+          'Dear xyz You have received ETB 3,333.33 from Example Bank on 25/12/2026 10:05:00. Your transaction number is EXA0000002. Your current balance is ETB 3,393.33.',
+          ms(25, 10) + 300000,
+        ),
+      ],
+    );
+    expect(s.pairs, hasLength(1));
+    await t.runAsync(() async {
+      await s.maskAccount(s.accounts.firstWhere((a) => a.digits == '0001').id, true);
+      for (final (who, much) in [('B small', 100), ('A big', 900000), ('C middle', 5000)]) {
+        await s.addDebt(who, much, null);
+      }
+      await s.setCap('food', 123400);
+    });
+    expect(s.pairs, isEmpty, reason: 'the visible half would tell the hidden one');
+    await t.runAsync(() => s.set('hide', '1'));
+    await show(t, const PeoplePage());
+    final y = [
+      for (final n in ['A big', 'B small', 'C middle']) t.getTopLeft(find.text(n)).dy,
+    ];
+    expect(y, [...y]..sort(), reason: 'by name, not by size');
+    await show(t, Material(child: BudgetPage(onCat: (_) {})));
+    await t.tap(find.byIcon(Icons.edit_rounded).first);
+    await t.pumpAndSettle();
+    expect(t.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty);
+    await t.runAsync(() => s.set('hide', '0'));
+    expect(native.cleared, greaterThan(0), reason: 'messages on the screen go when something is hidden');
+    await end(t);
+  });
+
+  testWidgets('an eye is only about its own thing, and says what else hides it', (t) async {
+    await start(t);
+    await t.runAsync(() => s.set('cardSpan', 'month'));
+    await t.runAsync(() => s.set('hideMonth', '1'));
+    final cbe = s.accounts.firstWhere((a) => a.digits == '0001');
+    await show(t);
+    final cards = find.descendant(of: find.byType(BankCard), matching: find.byType(RichText));
+    final words = [for (final w in t.widgetList<RichText>(cards)) w.text.toPlainText()].join('|');
+    expect(words, allOf(contains('••••'), contains('This month, '), isNot(contains(RegExp(r'\d,\d')))));
+    await t.drag(find.byType(BankCard).first, const Offset(-340, 0));
+    await t.pumpAndSettle();
+    await t.tap(find.bySemanticsLabel('Hide amounts: ${s.accountName(cbe)}'));
+    await t.pumpAndSettle();
+    expect((s.accountMasked(cbe.id), s.hideMonth), (true, true));
+    // The total of everything covers the month as well while the month is hidden.
+    await t.tap(find.text('Activity').last);
+    await t.pumpAndSettle();
+    await t.runAsync(() => s.maskAccount(cbe.id, false));
+    await t.pumpAndSettle();
+    await t.tap(find.text('All').last);
+    await t.pumpAndSettle();
+    final total = find.descendant(of: find.byKey(const ValueKey('total')), matching: find.byType(RichText));
+    expect([for (final w in t.widgetList<RichText>(total)) w.text.toPlainText()].join(' '), isNot(contains(RegExp(r'\d,\d'))));
+    expect(find.text('Includes a week or month you hid'), findsOneWidget);
+    await end(t);
+  });
+
+  testWidgets('a hidden budget sends no message about how full it is', (t) async {
+    await start(t);
+    await t.runAsync(() async {
+      await s.set('limit', '100');
+      await s.set('hideMonth', '1');
+      await budgetAlert(s);
+      expect(native.told, isEmpty);
+      await s.set('hideMonth', '0');
+      await budgetAlert(s);
+      expect(native.told, hasLength(1));
+    });
     await end(t);
   });
 }

@@ -21,7 +21,7 @@ class Daily : BroadcastReceiver() {
         val due = p.getBoolean("on", false) && DailyTime.due(now, minutes(c), p.getLong("told", 0))
         // Planned first: if the message fails now, this tries again tonight.
         plan(c, RETRY)
-        if (!due) return
+        if (!due || state(c) == "blocked") return
         MainActivity.live?.let { return it.invokeMethod("daily", null) }
         val wait = goAsync()
         var open = true
@@ -33,7 +33,7 @@ class Daily : BroadcastReceiver() {
         }
         val run = Headless(c.applicationContext, "dailySummary", finish)
         Handler(Looper.getMainLooper()).postDelayed({
-            if (open) run.stop()
+            run.leave()
             finish()
         }, 50000)
     }
@@ -79,7 +79,7 @@ class Daily : BroadcastReceiver() {
             return if (off) "blocked" else if (exact(c)) "exact" else "late"
         }
 
-        fun plan(c: Context, soon: Long) {
+        fun plan(c: Context, soon: Long = SOON) {
             val m = c.getSystemService(AlarmManager::class.java)
             val p = c.getSharedPreferences(NAME, 0)
             val go = PendingIntent.getBroadcast(c, 0, Intent(c, Daily::class.java).setAction(FIRE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
