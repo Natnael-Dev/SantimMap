@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/cover.png" alt="SantimMap: 1,250 birr came in. 2,166 birr went out. Your bank messages, read on your phone. Nothing leaves it." width="100%">
+  <img src="docs/images/cover.png" alt="SantimMap: 24,500 birr came in. 11,038 birr went out. Your bank messages, read on your phone. Nothing leaves it." width="100%">
 </p>
 
 <p align="center">
@@ -48,7 +48,7 @@ Also: a monthly budget with alerts, cash and loans by hand, one daily message at
 - It reads messages only from the bank senders you choose, and never writes them to a log.
 - There is no server, so nobody else gets a copy.
 
-More in [Privacy and security](docs/PRIVACY.md).
+More in [Privacy and security](docs/PRIVACY.md). Where the project stands: [State](docs/STATE.md).
 
 ## Banks
 

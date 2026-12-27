@@ -14,6 +14,16 @@ Why things are as they are. Newest first. Add a line when you change one.
 
 **A sum with a hidden account in it is hidden.** Taking the account out of the sum would show a wrong total. Showing the sum would give the hidden amount away to anyone who can subtract.
 
+**An eye is only about its own thing.** The eye on a card never changes the week or the month, and the other way round. When something else hides the amount, the words beside it say what.
+
+**A transfer with a hidden side is not asked about.** Both sides are equal, so the side that shows would tell the hidden one. The question comes back when the account is shown.
+
+**The newest message is not moved in the order without a reason.** A missing payment and a swapped order can fit the same balances. A gap that is shown can be checked by the person. One that is explained away cannot.
+
+**A damaged database is never opened for writing in place,** because Android deletes it then. It is mended or read in a copy, the new one is built beside it, and only then do they change places.
+
+**The app's own date picker.** Android's knows neither the Ethiopian calendar nor our words. A small one of our own needed no new package.
+
 **The switch for all accounts is separate** from the choice for each account, so switching it back gives every choice back. While it is on, one account's eye cannot open it and says why.
 
 **The database is not encrypted by the app.** Android keeps it apart from other apps and encrypts the phone. The same messages lie unencrypted in the phone's inbox, so a second layer adds little, while a lost key would lose everything. It would also need a large native library.

@@ -5,6 +5,7 @@
 New
 - The daily message comes at 21:30 Ethiopian time and says only what you spent today. It comes once a day, also after a restart or a missed evening. Settings tells you if Android may send it late.
 - An eye on the week, on the month and on each account. A switch hides all accounts at once and gives your own choices back.
+- Dates are picked in the calendar and the language you chose.
 - A new icon, also for themed icons on Android 13 and later.
 
 Fixed
@@ -13,6 +14,10 @@ Fixed
 - Cash you put in with an M-PESA agent is no longer counted as income.
 - A message with a badly written number, a reversal or a deposit to a bank is asked about, not guessed or passed over.
 - A damaged database is set aside and rebuilt from what can be read. Before, Android could delete it.
+- Work in the background can no longer leave the database busy, which showed as an empty start.
+- A payment that also mentions a gift of airtime is asked about. Before, it was passed over.
+- Every page fits a small phone with double text. Amounts never break in two.
+- Ethiopian dates show the year when the Ethiopian year differs.
 - A damaged setting can no longer stop the app from opening.
 - A backup with a wrong row is refused before anything is replaced.
 - "Read older messages" is no longer skipped while a short read is running.

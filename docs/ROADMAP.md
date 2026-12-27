@@ -13,6 +13,7 @@ Only things that make the app more right, safer or simpler. No accounts, no clou
 
 - A 32-bit phone has never run the 32-bit file.
 - Sorting all messages again after a reader update, with a list of what would change.
+- An Ethiopian clock (hours from sunrise) as a choice for times.
 - Reading the inbox in parts, for phones with very many messages.
 
 ## Not planned
