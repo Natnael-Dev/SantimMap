@@ -254,6 +254,9 @@ ok('the alarm is back after a restart', alarm())
 sh('setprop persist.sys.timezone Africa/Addis_Ababa')
 sh('cmd alarm set-timezone Africa/Addis_Ababa', check=False)
 clock('14:00:00', '29')
+# The jumps of the clock make Android forget that the app was ever opened, and then
+# it holds everything back for a day. On a phone an opened app is at worst "rare".
+sh(f'am set-standby-bucket {APP} rare')
 sms(paid(3, '30.00', '820.00'))
 time.sleep(25)
 state('in the afternoon')

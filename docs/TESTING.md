@@ -13,7 +13,7 @@
 
 All Dart tests also run in the time zones of Ethiopia and New York.
 
-The journey installs 1.1.0, reads a message, updates to the new version, hides amounts, waits for the message at 21:30, sends a payment while the app is closed, restarts the phone, lets it miss an evening and damages the database. Its pictures are kept with each run.
+The journey installs 1.1.0, reads a message, updates to the new version, hides amounts, waits for the message at 21:30, sends a payment while the app is closed, restarts the phone, lets it miss an evening and damages the database. After the restart the app is put in Android's group for rarely used apps, the strictest one for an app that was opened. Its pictures are kept with each run.
 
 ## Which messages are real
 
