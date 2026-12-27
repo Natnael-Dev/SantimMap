@@ -130,7 +130,26 @@ def daily(words, wait=100):
         if hits:
             return hits[0]
         time.sleep(1)
-    fail(f'no message {words!r}; shown: {told()}; now {sh("date")}')
+    # Not the end: the steps after this one do not need it.
+    bad.append(f'no message {words!r}')
+    print('MISS', bad[-1], 'shown:', told(), 'now', sh('date'))
+    state('while it is missing')
+    return None
+
+
+def state(when):
+    """What Android and the app have planned, to see why a message did or did not come."""
+    print(f'--- plan {when}:', sh('date').strip(), 'bucket', sh(f'am get-standby-bucket {APP}', check=False).strip())
+    print(sh(f'cat /data/data/{APP}/shared_prefs/daily.xml', check=False))
+    lines = sh('dumpsys alarm', check=False).splitlines()
+    for i, x in enumerate(lines):
+        if 'app.santimmap.DAILY' in x or (APP in x and 'uota' in x):
+            print('\n'.join(y[:200] for y in lines[max(0, i - 2):i + 5]))
+    print(sh(f"sqlite3 /data/data/{APP}/databases/santimmap.db \"SELECT k, v FROM kv WHERE k IN ('dailyTold', 'daily', 'dailyAt', 'cursor')\"", check=False))
+    print('payments', stored('1'), '---')
+
+
+bad = []
 
 
 def stored(where):
@@ -231,12 +250,19 @@ end = time.time() + 90
 while time.time() < end and not alarm():
     time.sleep(3)
 ok('the alarm is back after a restart', alarm())
+# An emulator forgets its time zone when it restarts. A phone does not.
+sh('setprop persist.sys.timezone Africa/Addis_Ababa')
+sh('cmd alarm set-timezone Africa/Addis_Ababa', check=False)
 clock('14:00:00', '29')
 sms(paid(3, '30.00', '820.00'))
 time.sleep(25)
+state('in the afternoon')
 clock('22:05:00')
+time.sleep(5)
+state('just after coming back')
 missed = daily("You've spent 30 ETB today.", 150)
-ok('an evening that was missed is told the same evening', missed[0].startswith("You've spent 30"), f'seen at {sh("date +%H:%M:%S").strip()}')
+if missed:
+    ok('an evening that was missed is told the same evening', True, f'seen at {sh("date +%H:%M:%S").strip()}')
 
 # Hiding all accounts also hides the daily message.
 sh(f'am start -W -n {APP}/.MainActivity')
@@ -248,8 +274,8 @@ shot('05-all-hidden')
 sh('input keyevent KEYCODE_HOME')
 time.sleep(3)
 clock('21:29:45', '30')
-daily("Open SantimMap to see today's spending.")
-ok('the daily message holds no amount while hidden', not any(re.search(r'spent \d', n[0]) for n in told()), str(told()))
+if daily("Open SantimMap to see today's spending."):
+    ok('the daily message holds no amount while hidden', not any(re.search(r'spent \d', n[0]) for n in told()), str(told()))
 
 # A damaged database. Android itself deletes such a file, so this needs a real Android.
 sh(f'am force-stop {APP}')
@@ -268,4 +294,6 @@ ok('the payments are there again', saved == 3, str(saved))
 
 crash = [x for x in sh('logcat -d -b crash', check=False).splitlines() if APP in x]
 ok('nothing crashed', not crash, '\n'.join(crash))
+if bad:
+    raise SystemExit('not right: ' + '; '.join(bad))
 print('the whole journey is fine on API', api)
