@@ -354,11 +354,12 @@ void main() {
     for (final x in ['.v1', '.damaged', '.damaged2-wal']) {
       File('$path$x').writeAsStringSync('Example Person');
     }
-    final mine = File('${File(path).parent.path}/other.txt')..writeAsStringSync('stays');
+    File('${File(path).parent.path}/other.txt').writeAsStringSync('stays');
     await l.clear();
     await l.db.close();
     expect(String.fromCharCodes(File(path).readAsBytesSync()), isNot(contains('Example Person')));
-    expect(File(path).parent.listSync().map((x) => x.path).toSet(), {path, mine.path});
+    // By name: Windows writes the same path with another slash.
+    expect(File(path).parent.listSync().map((x) => x.uri.pathSegments.last).toSet(), {'t.db', 'other.txt'});
   });
 
   test('ten thousand payments: reading, opening and a setting stay quick', () async {
