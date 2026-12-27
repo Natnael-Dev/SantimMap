@@ -8,6 +8,8 @@ Why things are as they are. Newest first. Add a line when you change one.
 
 **Exact alarms.** Android 13 and later give `USE_EXACT_ALARM` to the app at install. Google Play allows it only for alarm and calendar apps, so a version for the Play Store would have to ask the person instead. On Android 12 the person can take the right away. Then the app falls back to an alarm that Android may delay, and Settings says so. No Android app can promise the minute on phones that stop background apps.
 
+**After a restart the message does not wait for an alarm.** Android 9 to 11 allow a rarely opened app one alarm in an hour. The test on Android 10 showed that a message planned for a minute later could come an hour later. So the app sends what is due as soon as Android tells it about the restart.
+
 **The same words twice.** The network sometimes delivers a message twice, and people sometimes pay the same shop the same amount twice. A bank reference or the bank's balance settles it. If neither can, the app asks. It never drops a payment in silence, and never adds one on a guess.
 
 **Cash given to an M-PESA agent** raises the balance but is most likely the person's own cash, so it counts as a move, not as income, and the app asks. Deposits stored by older versions are not changed in silence.

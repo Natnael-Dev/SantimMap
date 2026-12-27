@@ -13,9 +13,10 @@ import android.os.Looper
 /** The daily spending message. The time is always Ethiopian time, wherever the phone is. */
 class Daily : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        // A restart, an app update or a new clock time only needs a new plan. The
-        // plan also catches up when the phone was off at the time of the message.
-        if (i.action != FIRE) return plan(c, SOON)
+        // Woken by the alarm, a restart, an app update or a new clock time. All do the
+        // same: tell what is due, and plan the next one. After a restart this does not
+        // wait for a new alarm, because Android 9 to 11 allow an app that is rarely
+        // opened only one in an hour.
         val p = c.getSharedPreferences(NAME, 0)
         val now = System.currentTimeMillis()
         val due = p.getBoolean("on", false) && DailyTime.due(now, minutes(c), p.getLong("told", 0))

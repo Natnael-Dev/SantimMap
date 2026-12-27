@@ -54,6 +54,10 @@ Two reviewers looked at the finished work without seeing the notes or the conclu
 | Low. A hidden budget still sent a message at 80% | It sends none |
 | Low. Messages stayed on the screen after hiding | Taken away |
 
+## Found by the test on phones
+
+- Android 10 held a missed daily message back, because a rarely opened app gets one alarm in an hour. The app now sends it as soon as the phone tells it about the restart.
+
 ## Not proved
 
 - Nothing here ran on a real phone.
