@@ -6,4 +6,4 @@ The logos in `assets/banks` are trademarks of their banks. They are used only to
 
 ## Fonts
 
-The fonts in `assets/fonts` are under the SIL Open Font License. See [OFL.txt](assets/fonts/OFL.txt).
+The fonts in `assets/fonts` and `site/fonts` are under the SIL Open Font License. See [OFL.txt](assets/fonts/OFL.txt).
