@@ -13,10 +13,10 @@
 <link rel="preload" href="fonts/agbalumo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 <script>if(!matchMedia('(prefers-reduced-motion:reduce),(max-height:479px)').matches)document.documentElement.classList.remove('calm')</script>
-<noscript><style>.box,.after,.lane,.try,.road .taxi,.stage .taxi{display:none}.calm .stage{padding-bottom:56px!important}.calm .caps{padding-bottom:0!important}</style></noscript>
+<noscript><style>.send,.phone .key,.size{display:none!important}.phone:not(.live) .glass::after{display:none}.phone .key,.size,.lane,#taxi2{display:none}.calm .stage{padding-bottom:56px!important}.calm .caps{padding-bottom:0!important}</style></noscript>
 </head>
 <body>
-<a class="skip" href="#machine">Skip the ride</a>
+<a class="skip" href="#app">Skip the ride</a>
 <header id="bar"><div class="wrap">
   <a class="name" href="#top">SantimMap</a>
   <a class="key" href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.9-5.300 5 1.400 7.100L12 17.900l-6.400 3.500L7 14.300l-5.300-5 7.200-.9z"/></svg><span class="star">Star<span class="long"> on GitHub</span></span></a>
@@ -26,7 +26,6 @@
 <main id="top">
 <section class="ride" id="ride" aria-label="One day in Addis"><div class="stage" id="stage">
   <canvas id="street" aria-hidden="true"></canvas><i id="scale"></i>
-  <div class="taxi" id="taxi" aria-hidden="true"></div>
   <div class="caps">
     <div class="cap"><h1>One day in Addis, in plain words.</h1><p class="lead">Your bank sends a message for every payment. SantimMap reads them on your phone and tells you what happened.</p><div class="acts"><a class="key red" data-apk="arm64" href="https://github.com/Natnael-Dev/SantimMap/releases/latest">Download the app</a><span class="hint">Free, and works offline.<br>Scroll to drive.</span></div></div>
     <div class="cap"><div class="sms"><b>Awash, 10:05</b><p>Dear Customer , You have transferred to other bank <mark>ETB 95</mark> <span class="mid">To 1000000000001 (MISS EXAMPLE PERSON ONE) In Commercial Bank of Ethiopia</span><i class="cut">…</i> with charge of <mark>0.52</mark> VAT: <mark>0.08</mark> EDRRF <mark>0.03</mark> ETB.</p></div><p class="say">95.63 birr went out.</p></div>
@@ -36,20 +35,17 @@
   </div>
 </div></section>
 
-<section class="dash" id="machine"><div class="wrap">
-  <div class="head"><h2>No internet on board.</h2><p>SantimMap never asks Android for the internet, so it cannot send your messages anywhere. <span class="try">Try it: switch the internet off, then press a bank.</span></p></div>
-  <div class="box" role="group" aria-label="Try the machine">
-    <div class="lcd"><div><span id="from"></span><span id="net"></span></div><canvas id="lcd" aria-hidden="true"></canvas><div><span id="why"></span><span>Example</span></div><p class="vh" id="saying" role="status"></p></div>
-    <div class="sw"><span id="swl">Internet</span><button type="button" role="switch" aria-checked="true" aria-labelledby="swl" id="sw"><i></i></button><span id="sws">On</span></div>
-    <div class="keys">
-      <button class="key" type="button" data-m="cbe">CBE</button><button class="key" type="button" data-m="tele">Telebirr</button><button class="key" type="button" data-m="awash">Awash</button>
-      <span class="gap"></span>
-      <button class="key" type="button" data-m="today">Today</button><button class="key" type="button" data-m="month">This month</button>
-      <span class="gap"></span>
-      <button class="key" type="button" id="hide" aria-pressed="false">Hide</button><button class="key" type="button" id="am" aria-pressed="false" lang="am" aria-label="Amharic">አማርኛ</button></div>
-  </div>
-  <p class="after" id="after"></p>
-  <ul class="nots"><li><b>No account</b>Nothing to sign up for.</li><li><b>No server</b>There is nowhere to send your data.</li><li><b>No adverts</b>And nothing to buy.</li><li><b>Open code</b><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/android/app/src/main/AndroidManifest.xml" target="_blank" rel="noopener">Check the permissions yourself</a></li></ul>
+<section class="dash" id="app"><div class="wrap">
+  <div class="tell"><h2>Drive it yourself.</h2><p>This is the real SantimMap, running on this page with a made-up inbox. Open anything you like.</p></div>
+  <div class="phone" id="phone"><div class="glass"><img src="img/home.webp" width="612" height="1293" loading="lazy" alt="The SantimMap home screen: nothing came in, 256.24 birr went out"><div class="host" id="host"></div>
+    <div class="status" aria-hidden="true"><b id="time">14:20</b><svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor"><path d="M22 16.200v-2.100l-8.400-5.300V3.400a1.600 1.600 0 0 0-3.200 0v5.400L2 14.100v2.100l8.400-2.600v4.800l-2.200 1.700v1.600L12 20.600l3.800 1.100v-1.600l-2.200-1.700v-4.800z"/></svg></div>
+    <div class="pop" id="pop"><img src="img/icon.svg" width="34" height="34" alt=""><p><b></b><span></span></p></div></div>
+    <button class="key red big" type="button" id="start">Start the app</button><p class="size" id="size">About 4 MB</p><i class="load" id="load"></i></div>
+  <div class="send" id="send"><h3>Send it a message.</h3>
+    <div class="keys"><button class="key" type="button" data-sms="cbe">CBE</button><button class="key" type="button" data-sms="telebirr">Telebirr</button><button class="key" type="button" data-sms="awash">Awash</button><button class="key" type="button" data-sms="in">Money in</button></div>
+    <div class="sms got" id="got" role="status"><b>Your phone</b><p>Press a bank. Its message lands here, and the app reads it.</p></div>
+    <div class="keys"><button class="key" type="button" id="late">Skip to 18:00</button><button class="key" type="button" id="am" aria-pressed="false" lang="am" aria-label="Amharic">አማርኛ</button><button class="key" type="button" id="dark" aria-pressed="false">Dark</button></div></div>
+  <ul class="nots"><li><b>No internet</b>The app never asks for it. <a href="https://github.com/Natnael-Dev/SantimMap/blob/main/android/app/src/main/AndroidManifest.xml" target="_blank" rel="noopener">See for yourself</a></li><li><b>No account</b>Nothing to sign up for.</li><li><b>No adverts</b>And nothing to buy.</li></ul>
 </div></section>
 
 <section class="flow" id="flow">
@@ -67,13 +63,6 @@
   <div class="sea" id="sea"><div class="wrap"><div><h2>13,461.93 birr is still yours.</h2><p>What came in, minus everything that went out.</p></div><div class="peek"><img src="img/where-it-went.webp" width="612" height="1293" loading="lazy" alt="The month in the app: 24,500 in, 11,038.07 out, 13,461.93 in minus out"></div></div></div>
 </section>
 
-<section class="shops"><div class="wrap"><h2>Have a look inside.</h2>
-  <div class="row">
-    <article class="shop" style="--w:#FF9BB8;--d:#EE7F9F;--a:#F0503A"><h3>In and out, in words</h3><div class="aw"></div><div class="win"><img src="img/home.webp" width="612" height="1293" loading="lazy" alt="Home screen: Nothing came in. 256.24 birr went out."></div><p>The card says what moved today. The balance stays out of sight.</p></article>
-    <article class="shop" style="--w:#FFD04A;--d:#EDB92C;--a:#2E9E6B"><h3>In Amharic</h3><div class="aw"></div><div class="win"><img src="img/amharic.webp" width="612" height="1293" loading="lazy" alt="The home screen in Amharic"></div><p>Every screen, with the Ethiopian calendar if you like.</p></article>
-    <article class="shop night" style="--w:#4A3F8F;--d:#3B3277;--a:#8E6BE0"><h3>Budget, after dark</h3><div class="aw"></div><div class="win"><img src="img/dark.webp" width="612" height="1293" loading="lazy" alt="The budget screen in the dark theme, with a monthly limit"></div><p>Set a limit for the month. There is a dark theme, an app lock and a way to hide every amount.</p></article>
-  </div></div><div class="pave"></div></section>
-
 <section class="banks"><div class="wrap"><div class="call"><h2>All aboard: 32 banks and wallets.</h2><p>The three with a light on are tested with real messages. We have not tested the others with real messages yet. When a message is unclear, the app asks you.</p><p><a class="key" href="https://github.com/Natnael-Dev/SantimMap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Help check your bank</a></p></div><div class="sheet"><ul><li class="on"><i></i><span>CBE</span><em class="vh">, checked</em></li><li class="on"><i></i><span>Telebirr</span><em class="vh">, checked</em></li><li class="on"><i></i><span>Awash</span><em class="vh">, checked</em></li><li><i></i>Abyssinia</li><li><i></i>Dashen</li><li><i></i>CBE Birr</li><li><i></i>M-PESA</li><li><i></i>Zemen</li><li><i></i>Nib</li><li><i></i>Hibret</li><li><i></i>Amhara</li><li><i></i>Ahadu</li><li><i></i>Berhan</li><li><i></i>Apollo</li><li><i></i>Abay</li><li><i></i>Addis</li><li><i></i>Bunna</li><li><i></i>Coopbank</li><li><i></i>Enat</li><li><i></i>Gadaa</li><li><i></i>Global</li><li><i></i>Goh Betoch</li><li><i></i>Hijra</li><li><i></i>Anbesa</li><li><i></i>Oromia</li><li><i></i>Rammis</li><li><i></i>Sidama</li><li><i></i>Siinqee</li><li><i></i>Tsedey</li><li><i></i>Tsehay</li><li><i></i>Wegagen</li><li><i></i>ZamZam</li></ul></div></div></section>
 
 <section class="end" id="get"><div class="wrap">
@@ -81,10 +70,10 @@
   <p class="free">Android 8 or later. Version <span data-release="version">1.1.0</span>, <span data-release="arm64">18.8 MB</span>.</p>
   <div class="qr"><img src="img/qr.svg" width="112" height="112" alt="QR code that opens the latest release"><span>On a computer? Point your phone here.</span></div></div>
   <ol><li><b>Open the file</b>Android asks to allow installs from your browser. Allow it this once.</li><li><b>Tap “Read my bank messages”</b>On Android 15 you may first need Settings, SantimMap, three dots, “Allow restricted settings”.</li><li><b>“Not compatible”?</b>Take the <a data-apk="arm32" href="https://github.com/Natnael-Dev/SantimMap/releases/latest">file for older phones</a>.</li></ol></div>
-  <div class="fare"><div class="wrap"><p><span>Your fare</span><span>Total, in birr</span></p></div><p class="zero" id="zero">0.00</p><div class="road"><div class="taxi" id="taxi2" aria-hidden="true"></div></div></div>
+  <div class="fare"><div class="wrap"><p><span>Your fare</span><span>Total, in birr</span></p></div><p class="zero" id="zero">0.00</p><div class="road"><canvas id="taxi2" aria-hidden="true"></canvas></div></div>
 </section>
 </main>
 <footer><div class="wrap"><a href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener">Privacy</a><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/LICENSE.md" target="_blank" rel="noopener">MIT licence</a><p>SantimMap is not connected to any bank. Bank names belong to their banks. All payments and people shown here are invented.</p></div></footer>
-<script src="release.js"></script><script src="taxi.js"></script><script src="ride.js"></script><script src="stage.js"></script><script src="page.js"></script>
+<script src="release.js"></script><script src="ride.js"></script><script src="stage.js"></script><script src="page.js"></script><script src="app.js"></script>
 </body>
 </html>

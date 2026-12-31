@@ -1,4 +1,8 @@
 include: package:flutter_lints/flutter.yaml
 
+# Built with its own packages by demo/build.sh.
+analyzer:
+  exclude: [demo/**]
+
 formatter:
   page_width: 180

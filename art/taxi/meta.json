@@ -1,0 +1,64 @@
+{
+  "units": {
+    "width": 640,
+    "height": 400,
+    "pxPerUnit": 2,
+    "groundY": 372
+  },
+  "wheel": {
+    "radius": 37,
+    "rear": [
+      196,
+      335
+    ],
+    "front": [
+      500,
+      335
+    ],
+    "note": "wheel.webp is square; draw it 2 x radius wide, centred on these points"
+  },
+  "sign": {
+    "outer": {
+      "x": 200,
+      "y": 56,
+      "w": 330,
+      "h": 104
+    },
+    "display": {
+      "x": 212,
+      "y": 68,
+      "w": 306,
+      "h": 80
+    },
+    "background": "#0c0b12"
+  },
+  "arm": {
+    "pivot": [
+      410.7,
+      223.4
+    ],
+    "safeRotationDeg": [
+      -7,
+      7
+    ]
+  },
+  "headlight": [
+    593,
+    283
+  ],
+  "sideMarker": [
+    566,
+    287
+  ],
+  "tailLamp": [
+    48,
+    284
+  ],
+  "order": [
+    "under",
+    "wheel rear",
+    "wheel front",
+    "body",
+    "arm"
+  ]
+}
