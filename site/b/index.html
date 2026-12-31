@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SantimMap: the river</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="See where a month of birr goes. SantimMap reads your Ethiopian bank messages on your phone.">
+<style>
+@font-face{font-family:Familjen;src:url(../shared/fonts/familjen.woff2);font-weight:400 700;font-display:swap}
+@font-face{font-family:Eth;src:url(../shared/fonts/ethiopic.woff2);font-weight:400 900;font-display:swap;unicode-range:U+1200-139F}
+:root{color-scheme:light;--ink:#17181C;--rent:#FF8F6B;--shop:#FF8DBB;--food:#F6B92D;--odd:#C5CAD4;--phone:#62B8F0;--left:#0F5C34;
+ --x:max(20px,5vw);--w:min(30vw,440px);--px:calc(var(--x) + var(--w) + clamp(40px,8vw,130px))}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:500 18px/1.5 Familjen,Eth,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}img,svg{display:block}img{max-width:100%;height:auto}
+h1,h2,p,ul,ol,dl,dd{margin:0;padding:0}
+h1,h2{font-weight:700;letter-spacing:-.045em;line-height:.94;text-wrap:balance}
+h1{font-size:clamp(48px,9vw,146px)}
+h2{font-size:clamp(38px,5.6vw,88px)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:4px}
+main{position:relative}
+#river{position:absolute;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;overflow:visible}
+#river path{fill:none}
+header,section{position:relative;z-index:1}
+header{display:flex;align-items:center;gap:8px;padding:16px max(20px,5vw);min-height:80px;background:#fff}
+header b{font-size:22px;letter-spacing:-.03em;margin-right:auto}
+.pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:99px;font-weight:700;font-size:16px;text-decoration:none}
+.pill:hover{text-decoration:underline;text-underline-offset:4px}
+.dark{background:var(--ink);color:#fff}.ring{box-shadow:inset 0 0 0 2px var(--ink)}
+.top{padding:clamp(28px,4vw,56px) max(20px,5vw) 0;background:#fff}
+.lede{display:flex;gap:28px clamp(32px,6vw,96px);flex-wrap:wrap;align-items:end;justify-content:space-between;margin:clamp(24px,3vw,44px) 0 clamp(36px,4vw,60px)}
+.lede p{max-width:42ch;font-size:clamp(18px,1.6vw,22px);line-height:1.4}
+.lede div{display:flex;gap:8px;flex-wrap:wrap}
+.source{height:clamp(120px,17vw,230px);padding-left:var(--px);display:flex;flex-direction:column;justify-content:center;padding-right:20px}
+.source b{font-size:clamp(28px,3.6vw,54px);line-height:1;letter-spacing:-.04em}
+.source span{max-width:36ch;margin-top:8px}
+/* Each branch ends in a pool of its own colour. */
+.pool{margin:0 0 clamp(70px,9vw,150px) var(--px);padding:clamp(28px,4vw,64px) max(20px,5vw) clamp(28px,4vw,64px) clamp(24px,4vw,64px);background:var(--c);border-radius:clamp(28px,4vw,56px) 0 0 clamp(28px,4vw,56px);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(24px,4vw,64px);align-items:center}
+.amt{font-size:20px;font-weight:700;display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;font-variant-numeric:tabular-nums}
+.pool p:not(.amt){margin-top:18px;max-width:38ch;font-size:19px;line-height:1.42}
+.pool img{width:clamp(200px,19vw,270px)}
+.thin{background:none;padding-block:0;padding-left:20px;grid-template-columns:1fr}
+.thin h2{font-size:clamp(30px,3.6vw,54px)}
+.bar{margin-top:28px;max-width:440px}
+.bar i{display:block;height:20px;border-radius:10px;background:linear-gradient(90deg,var(--ink) 69.9%,#B92518 69.9%)}
+.bar span{display:flex;justify-content:space-between;font-weight:700;margin-top:8px;font-size:16px}
+/* What is left becomes the last section. */
+.sea{background:var(--left);color:#fff;padding:clamp(48px,7vw,110px) max(20px,5vw) 40px;border-radius:0}
+.sea :focus-visible{outline-color:#fff}
+.sea h2{font-size:clamp(46px,9.4vw,150px)}
+.sea>p{font-size:clamp(18px,1.7vw,23px);max-width:46ch;margin-top:20px;line-height:1.4}
+.go{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 172px;gap:12px;margin-top:40px}
+.go a{min-height:172px;border-radius:32px;padding:24px 28px;display:flex;flex-direction:column;justify-content:space-between;text-decoration:none;font-size:clamp(24px,2.6vw,38px);font-weight:700;letter-spacing:-.03em;line-height:1.05}
+.go a:hover{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.go small{font-size:16px;letter-spacing:0;font-weight:500}
+.go .one{background:var(--food);color:var(--ink)}.go .two{background:#fff;color:var(--ink)}
+.go figure{margin:0;background:#fff;border-radius:32px;padding:22px}.go figure img{width:100%}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:32px clamp(28px,4vw,64px);margin-top:clamp(48px,6vw,90px)}
+.facts h3{font-size:24px;letter-spacing:-.02em;line-height:1.15;margin:0 0 10px}
+.facts p,.facts li{font-size:17px}.facts ol{padding-left:20px;display:grid;gap:8px}.facts p+p{margin-top:10px}
+.foot{display:flex;flex-wrap:wrap;gap:0 28px;margin-top:56px;font-size:16px;align-items:center}
+.foot a{min-height:44px;display:inline-flex;align-items:center}.foot p{flex-basis:100%;margin-top:12px;max-width:80ch}
+/* The counter goes down as the branches leave. */
+.count{position:fixed;left:max(16px,calc(5vw - 4px));bottom:20px;z-index:3;background:var(--ink);color:#fff;border-radius:22px;padding:10px 20px 12px;font-variant-numeric:tabular-nums;transition:opacity .2s}
+.count span{display:block;font-size:14px}.count b{display:block;font-size:30px;line-height:1.05;letter-spacing:-.03em;min-width:7.2ch}
+.count.off{opacity:0;visibility:hidden}
+@media(max-width:760px){
+ :root{--x:16px;--w:25vw;--px:calc(16px + 25vw + 22px)}
+ header{padding-inline:16px}.top{padding-inline:16px}
+ .pool{grid-template-columns:minmax(0,1fr);padding:28px 18px 28px 22px;border-radius:26px 0 0 26px}
+ .pool img{width:100%;max-width:230px}.pool p:not(.amt){font-size:17px}
+ h2{font-size:clamp(34px,10vw,52px)}.amt{font-size:17px;gap:0 10px}
+ .thin{padding-left:8px}.thin h2{font-size:28px}
+ .go{grid-template-columns:minmax(0,1fr)}.go a{min-height:120px}.go figure{display:none}
+ .facts{grid-template-columns:minmax(0,1fr)}.pill{padding:0 16px}.long{display:none}
+ .count{inset:0 0 auto;border-radius:0;padding:10px 16px;display:flex;justify-content:space-between;align-items:center}.count b{font-size:22px;text-align:right}.source{height:auto;padding-block:22px 34px}html{scroll-padding-top:60px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.count{transition:none}}
+</style>
+</head>
+<body>
+<main id="main">
+<svg id="river" aria-hidden="true"></svg>
+<header>
+  <b>SantimMap</b>
+  <a class="pill" href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.9-5.300 5 1.400 7.100L12 17.900l-6.400 3.500L7 14.300l-5.300-5 7.200-.9z"/></svg><span>Star<span class="long"> on GitHub</span></span></a>
+  <a class="pill dark" href="#get">Download</a>
+</header>
+<section class="top">
+  <h1>Payday was good. Where did it all go?</h1>
+  <div class="lede"><p>Your bank sends a message for every payment. SantimMap reads them on your phone and shows you the answer. Follow one month down this page.</p>
+  <div><a class="pill dark" data-apk="arm64" href="https://github.com/Natnael-Dev/SantimMap/releases/latest">Download for Android</a><a class="pill ring" href="#rent">Follow the money</a></div></div>
+</section>
+<section class="source" id="source"><b>24,500 birr came in.</b><span>An example month from the app, with invented payments. Every width is to scale.</span></section>
+
+<section class="pool" id="rent" style="--c:var(--rent)" data-b="7500.61"><div>
+  <p class="amt"><span>Rent</span><span>7,500.61</span></p><h2>The big one leaves first.</h2>
+  <p>The 61 santim are the bank’s: service charge, VAT and disaster recovery. SantimMap lists each one beside the message it came from.</p></div>
+  <img src="../shared/img/payment.webp" width="408" height="862" loading="lazy" alt="The rent payment in the app with service charge, VAT and disaster recovery on separate lines"></section>
+<section class="pool" id="shop" style="--c:var(--shop)" data-b="1850.61"><div>
+  <p class="amt"><span>Shopping</span><span>1,850.61</span></p><h2>One tap says what it was.</h2>
+  <p>Pick a category. Tick “Always” and the next payment to the same person goes there by itself.</p></div>
+  <img src="../shared/img/sort.webp" width="408" height="862" loading="lazy" alt="The sorting screen with categories such as Rent, Food, Family and Shopping"></section>
+<section class="pool" id="food" style="--c:var(--food)" data-b="1430.61"><div>
+  <p class="amt"><span>Food</span><span>1,430.61</span></p><h2>Over by 430, and you’d know.</h2>
+  <p>Give a category a monthly limit. SantimMap warns you, and shows what you can still spend per day.</p>
+  <div class="bar" role="img" aria-label="Food: limit 1,000 birr, spent 1,430 birr, 430 over"><i></i><span><span>Limit 1,000</span><span>Over 430</span></span></div></div></section>
+<section class="pool thin" id="odd" style="--c:var(--odd)" data-b="246.24"><div>
+  <p class="amt"><span>Not sorted</span><span>246.24</span></p><h2>When it isn’t sure, it asks.</h2>
+  <p>An unclear message is never guessed. It waits for you.</p></div></section>
+<section class="pool thin" id="phone" style="--c:var(--phone)" data-b="10"><div>
+  <p class="amt"><span>Phone</span><span>10.00</span></p><h2>Even ten birr is on the map.</h2>
+  <p>That blue thread is a Telebirr package. Small ones count too.</p></div></section>
+
+<section class="sea" id="get">
+  <h2>13,461.93 birr is still yours.</h2>
+  <p>Get the app and see your own month. It is free, has no adverts and needs no account.</p>
+  <div class="go">
+    <a class="one" data-apk="arm64" href="https://github.com/Natnael-Dev/SantimMap/releases/latest">Download the app<small>Android 8 or later, <span data-release="arm64">18.8 MB</span></small></a>
+    <a class="two" href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener">Star it on GitHub<small>Open source, MIT licence</small></a>
+    <figure><img src="../shared/img/qr.svg" width="128" height="128" alt="QR code that opens the latest release on your phone"></figure>
+  </div>
+  <div class="facts">
+    <div><h3>It all stays on your phone.</h3><p>The app has no internet permission, so it cannot send your messages anywhere. There is no server.</p><p><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener">What it reads and keeps</a></p></div>
+    <div><h3>32 banks and wallets.</h3><p>CBE, Telebirr and Awash are checked against real messages. Abyssinia, Dashen, M-PESA, CBE Birr and the rest follow known wordings and still need proof.</p><p><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/docs/BANKS.md" target="_blank" rel="noopener">See every bank</a></p></div>
+    <div><h3>How to install it.</h3><ol><li>Open the file and allow the install this once.</li><li>Open SantimMap, tap “Read my bank messages”.</li><li>On Android 15, you may need “Allow restricted settings” first.</li></ol><p><a data-apk="arm32" href="https://github.com/Natnael-Dev/SantimMap/releases/latest">File for older phones</a></p></div>
+  </div>
+  <div class="foot"><a href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">Contribute</a><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/LICENSE.md" target="_blank" rel="noopener">MIT licence</a><p>SantimMap is not connected to any bank. Bank names belong to their banks.</p></div>
+</section>
+</main>
+<aside class="count off" id="count" aria-hidden="true"><span>Left</span><b id="n">24,500.00</b></aside>
+<script src="../shared/release.js"></script>
+<script>
+{
+const IN=24500,svg=document.getElementById('river'),main=document.getElementById('main'),src=document.getElementById('source'),sea=document.getElementById('get');
+const pools=[...document.querySelectorAll('[data-b]')].map(el=>({el,b:+el.dataset.b,c:getComputedStyle(el).getPropertyValue('--c').trim()}));
+let turns=[];
+// Stripes run side by side from the source. The outer one leaves first. Stroke width = share of 24,500 birr.
+function draw(){
+  const cs=getComputedStyle(document.documentElement),W=main.clientWidth,phone=W<=760;
+  const x0=phone?16:Math.max(20,W*.05),w=phone?W*.25:Math.min(W*.3,440),top=src.offsetTop,k=w/IN,resolve=c=>c.replace(/var\((.*?)\)/,(_,v)=>cs.getPropertyValue(v).trim());
+  let right=x0+w,out='';turns=[];
+  for(const {el,b,c} of pools){
+    const t=b*k,sw=Math.max(t,2),cx=right-t/2,px=el.offsetLeft,thin=el.classList.contains('thin');
+    const y=el.offsetTop+(thin?16:Math.min(el.offsetHeight*.5,Math.max(t/2+60,el.offsetHeight*.3))),r=Math.max(t/2+ (phone?10:26),Math.min(px-cx-2,phone?26:70));
+    out+=`<path d="M${cx} ${top}V${y-r}A${r} ${r} 0 0 0 ${cx+r} ${y}H${px+(thin?0:4)}" stroke="${resolve(c)}" stroke-width="${sw+.6}"/>`;
+    if(thin)out+=`<circle cx="${px+2}" cy="${y}" r="7" fill="${resolve(c)}"/>`;
+    turns.push([y-r/2,b]);right-=t;
+  }
+  const lw=right-x0;out+=`<path d="M${x0+lw/2} ${top}V${sea.offsetTop+2}" stroke="${resolve('var(--left)')}" stroke-width="${lw+.6}"/>`;
+  svg.innerHTML=out;tick();
+}
+const n=document.getElementById('n'),box=document.getElementById('count');let q=0;
+function tick(){q=0;
+  const y=scrollY+innerHeight*.55;let left=IN;
+  for(const [ty,b] of turns)left-=b*Math.min(1,Math.max(0,(y-ty+90)/180));
+  n.textContent=left.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+  box.classList.toggle('off',scrollY<(innerWidth<760?90:src.offsetTop-innerHeight*.75)||scrollY+innerHeight>sea.offsetTop+60);
+}
+addEventListener('scroll',()=>q||(q=requestAnimationFrame(tick)),{passive:true});
+const ro=new ResizeObserver(draw);ro.observe(main);draw();
+}
+</script>
+</body>
+</html>

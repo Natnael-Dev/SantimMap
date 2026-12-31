@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SantimMap: the day</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Ride one day across Addis Ababa and watch bank messages become plain words.">
+<style>
+@font-face{font-family:Agbalumo;src:url(../shared/fonts/agbalumo.woff2);font-display:swap}
+@font-face{font-family:Figtree;src:url(../shared/fonts/figtree.woff2);font-weight:300 900;font-display:swap}
+:root{color-scheme:light;--ink:#1C1A33;--blue:#1D5FCB;--paper:#fff;--tomato:#F0503A;--mango:#FFB52E;--leaf:#2E9E6B;--jaca:#8E6BE0;--sky:#9ED8F5;--road:#45435A;--g:max(16px,4.500vw)}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--sky);color:var(--ink);font:500 19px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}img,svg{display:block;max-width:100%}img{height:auto}
+h1,h2,h3,p,ol,figure{margin:0;padding:0}
+h1,h2,h3,.say{font-family:Agbalumo,Figtree,sans-serif;font-weight:400;line-height:1.02;letter-spacing:-.01em;text-wrap:balance}
+h1,.say{font-size:clamp(46px,6.6vw,104px)}
+h2{font-size:clamp(42px,5.4vw,84px)}
+h3{font-size:clamp(29px,2.500vw,38px)}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.wrap{max-width:1360px;margin:auto;padding-inline:var(--g)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:0 20px;border-radius:12px;background:var(--paper);color:var(--ink);font-weight:800;font-size:16px;line-height:1.1;text-decoration:none;transition:transform .15s}
+.btn:hover{transform:rotate(-1.5deg) scale(1.03)}.btn:active{transform:scale(.97)}
+.btn.main{background:var(--tomato);color:var(--ink)}
+.btn.big{min-height:68px;padding:0 30px;font-size:20px;border-radius:16px}
+header{position:absolute;inset:0 0 auto;z-index:9;pointer-events:none}
+header .wrap{display:flex;align-items:center;gap:10px;min-height:76px;max-width:none}
+header a{pointer-events:auto}
+header .name{font:400 26px/1 Agbalumo,sans-serif;margin-right:auto;text-decoration:none;min-height:44px;display:flex;align-items:center}
+/* The ride */
+.ride{height:620vh;position:relative}
+.stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;--s:60svh;--u:calc(var(--s)/600);background:var(--sky)}
+.fill{position:absolute;inset:0}
+.sky{will-change:opacity}
+.sun{position:absolute;left:0;top:0;width:150px;height:150px;will-change:transform}
+.layer{position:absolute;bottom:0;left:0;height:var(--s);will-change:transform;max-width:none}
+.layer svg{height:100%;width:auto;max-width:none}
+.street{position:absolute;inset:auto 0 0;height:calc(130*var(--u));background:var(--road)}
+.street::before{content:"";position:absolute;inset:0 0 auto;height:calc(20*var(--u));background:#D9CDBB}
+.busbox{position:absolute;bottom:calc(14*var(--u));width:calc(440*var(--u));transform:translateX(-50%)}
+.busbox svg{width:100%;height:auto;overflow:visible}
+.body{transform-box:fill-box}
+.moving .body{animation:bump .42s infinite alternate ease-in-out}
+@keyframes bump{to{transform:translateY(-3px)}}
+.arm{transform-box:fill-box;transform-origin:0% 100%;transition:transform .3s}
+.stopped .arm{animation:wave .32s 5 alternate ease-in-out}
+@keyframes wave{to{transform:rotate(-34deg)}}
+.night{background:#4A2A6E;pointer-events:none}
+.caps{position:absolute;inset:84px 0 auto;max-width:1360px;margin:auto;padding-inline:var(--g)}
+.cap{position:absolute;inset:0 var(--g) auto;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.cap.on{opacity:1;visibility:visible}
+.cap.on .sms{animation:drop .34s cubic-bezier(.2,.9,.3,1.25)}
+.cap.on .say{animation:rise .38s .12s both cubic-bezier(.2,.8,.2,1)}
+@keyframes drop{from{transform:translateY(-26px) rotate(-2deg);opacity:0}}
+@keyframes rise{from{transform:translateY(26px);opacity:0}}
+.sms{background:var(--paper);border-radius:18px 18px 18px 4px;padding:13px 18px 14px;max-width:560px;font-size:15px;line-height:1.4;margin-bottom:18px;transform-origin:0 100%}
+.sms b{display:block;font-size:14px}
+.sms p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sms mark{background:#FFDC7A;color:inherit;border-radius:4px;padding:0 3px}
+.cap .lead{max-width:36ch;margin-top:22px;font-size:clamp(18px,1.500vw,21px);line-height:1.42;font-weight:600}
+.cap .acts{margin-top:22px}
+.acts{display:flex;flex-wrap:wrap;gap:12px}
+.note{background:var(--paper);border-radius:22px;padding:16px 20px;display:grid;grid-template-columns:46px 1fr auto;gap:0 14px;align-items:center;max-width:480px;margin-bottom:18px;line-height:1.3;font-size:17px}
+.note img,.note i{width:46px;height:46px;border-radius:12px;background:#FFCF24;display:grid;place-items:center;font:400 28px/1 Agbalumo}
+.note b{display:block}.note time{font-size:15px;align-self:start}
+/* Next morning: a row of shops */
+.shops{background:var(--sky);padding-top:clamp(72px,8vw,130px);position:relative}
+.shops .head{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px 60px;align-items:end;margin-bottom:clamp(40px,5vw,72px)}
+.row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:0}
+.shop{background:var(--w);position:relative;padding:0 clamp(16px,2vw,34px)}
+.shop:nth-child(2){margin-inline:-1px}
+.shop::before{content:"";position:absolute;inset:-22px -8px auto;height:24px;background:repeating-linear-gradient(90deg,#8D96A8 0 9px,#A9B1C1 9px 18px);z-index:1}
+.shop h3{padding:26px 0 14px;min-height:calc(2.040em + 40px);display:flex;align-items:end}
+.aw{height:54px;margin-inline:calc(-1*clamp(8px,1vw,17px));background:repeating-linear-gradient(90deg,var(--a) 0 34px,#fff 34px 68px);-webkit-mask:radial-gradient(circle at 17px 36px,#000 17px,#0000 17.5px) 0 0/34px 54px,linear-gradient(#000 0 0) 0 0/100% 37px no-repeat;mask:radial-gradient(circle at 17px 36px,#000 17px,#0000 17.5px) 0 0/34px 54px,linear-gradient(#000 0 0) 0 0/100% 37px no-repeat;position:relative;z-index:1}
+.win{background:#2A2745;margin-top:-18px;padding:44px 12px 0;height:clamp(400px,36vw,520px);overflow:hidden;border:10px solid #fff;border-top:0}
+.win img{width:min(100%,290px);margin:auto}
+.shop p{padding:20px 0 40px;font-weight:600;max-width:34ch}
+.pave{height:26px;background:#D9CDBB}
+/* The side of the taxi */
+.side{background:linear-gradient(#fff 0 clamp(26px,3vw,46px),var(--blue) 0);color:#fff;padding-block:clamp(100px,10vw,170px) clamp(72px,8vw,120px)}
+.side :focus-visible{outline-color:#fff}
+.side .wrap{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:36px clamp(32px,7vw,120px)}
+.side h2{font-size:clamp(54px,8vw,128px)}
+.side .t p+p{margin-top:18px}.side .t{font-size:clamp(18px,1.500vw,21px);max-width:46ch}
+.side strong{font-weight:800}
+/* The last stop */
+.end{background:var(--mango);padding-top:clamp(64px,7vw,110px);overflow:hidden}
+.end .wrap{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:44px clamp(32px,6vw,100px)}
+.end .acts{margin-top:28px}.end .free{margin-top:18px;font-weight:600}
+.end ol{padding-left:1.200em}.end li{padding:0 0 16px 8px}.end li::marker{font-family:Agbalumo;font-size:1.300em}
+.end li b{display:block}
+.qr{display:flex;gap:16px;align-items:center;font-weight:700;margin-top:12px;max-width:330px}.qr img{width:112px;flex:none}
+.park{margin-top:clamp(30px,4vw,60px);background:linear-gradient(#0000 calc(100% - 46px),var(--road) 0);padding-bottom:16px}
+.park svg{width:clamp(280px,34vw,480px);margin:auto;overflow:visible}
+footer{background:var(--road);color:#fff}
+footer :focus-visible{outline-color:#fff}
+footer .wrap{display:flex;flex-wrap:wrap;gap:0 28px;padding-block:26px 40px;font-size:16px}
+footer a{min-height:44px;display:inline-flex;align-items:center;font-weight:700}footer p{flex-basis:100%;margin-top:6px}
+@media(max-width:860px){
+ .shops .head,.side .wrap,.end .wrap{grid-template-columns:minmax(0,1fr)}
+ .row{grid-template-columns:minmax(0,1fr);gap:50px;max-width:460px;margin:auto}.shop h3{min-height:0}.shop p{padding-bottom:28px}.shop:nth-child(2){margin:0}
+ .win{height:430px}
+}
+@media(max-width:620px){
+ .long{display:none}header .wrap{min-height:68px;gap:8px}.btn{padding:0 15px}.btn.big{width:100%}
+ .stage{--s:57svh}h1,.say{font-size:clamp(44px,13vw,60px)}.caps{inset-block-start:74px}.sms{font-size:14px;margin-bottom:14px}.sun{width:96px;height:96px}
+ .cap .lead{margin-top:20px}.cap .acts{margin-top:16px}
+}
+@media(max-height:760px){h1,.say{font-size:clamp(40px,5vw,66px)}.sms p{-webkit-line-clamp:2}.stage{--s:54svh}}
+/* Calm version: every stop in a list, then a still picture of the street. */
+.calm .ride{height:auto}.calm .stage{position:relative;height:auto;padding-bottom:calc(var(--s) - 40px)}
+.calm .caps{position:relative;inset:auto;padding-top:96px;display:grid;gap:56px}
+.calm .cap{position:static;opacity:1;visibility:visible}.calm .cap *{animation:none!important}.calm .stage *{animation:none!important}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<main id="top">
+<section class="ride" id="ride"><div class="stage" id="stage">
+  <div class="fill sky" style="background:#FFD2A6" id="dawn"></div>
+  <div class="fill sky" style="background:#FFB08A;opacity:0" id="dusk"></div>
+  <svg class="sun" id="sun" viewBox="0 0 150 150" aria-hidden="true"><circle cx="75" cy="75" r="75" fill="#fff" opacity=".35"/><path d="M75 13l24 8 21 12 15 24 2 26-13 25-22 19-27 8-27-7-22-18-13-26 3-27 14-23 22-15z" fill="#FFE27A"/></svg>
+  <div class="layer" id="far" aria-hidden="true"></div>
+  <div class="layer" id="mid" aria-hidden="true"></div>
+  <div class="street"></div>
+  <div class="layer" id="near" aria-hidden="true"></div>
+  <div class="fill night" id="night" style="opacity:0"></div>
+  <div class="layer" id="lights" aria-hidden="true" style="opacity:0"></div>
+  <div class="busbox" id="bus" aria-hidden="true"></div>
+  <header><div class="wrap"><a class="name" href="#top">SantimMap</a>
+  <a class="btn" href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 1.800l3.100 6.600 7.200.9-5.300 5 1.400 7.100L12 17.900l-6.400 3.500L7 14.300l-5.300-5 7.200-.9z"/></svg><span>Star<span class="long"> on GitHub</span></span></a>
+  <a class="btn main" href="#get">Download</a></div></header>
+  <div class="caps">
+    <div class="cap on"><h1>One day in Addis, in plain words.</h1><p class="lead">Your bank sends a message for every payment. SantimMap reads them on your phone. Scroll to ride along.</p><div class="acts"><a class="btn main" href="#get">Download the app</a></div></div>
+    <div class="cap"><div class="sms"><b>Awash, 10:05</b><p>Dear Customer , You have transferred to other bank <mark>ETB 95</mark> To 1000000000001 (MISS EXAMPLE PERSON ONE) In Commercial Bank of Ethiopia with charge of <mark>0.52</mark> VAT: <mark>0.08</mark> EDRRF <mark>0.03</mark> ETB.</p></div><p class="say">95.63 birr went out.</p></div>
+    <div class="cap"><div class="sms"><b>Telebirr, 11:20</b><p>Dear xyz You have paid <mark>ETB 10.00</mark> for package Daily Birr 10 for 40Min +20 Min Night bonus purchase made for 251900000001 on 24/12/2026 11:20:00.</p></div><p class="say">10 birr on a package.</p></div>
+    <div class="cap"><div class="sms"><b>CBE, 12:14</b><p>Dear xyz You have successfully transferred <mark>ETB 150.00</mark> from account 1**0001 to account 1**0002 (Example Person Two). Service charge of <mark>ETB 0.50</mark> and VAT(15%) of <mark>ETB 0.08</mark> and Disaster Recovery(5%) of <mark>0.03</mark> with total of ETB 150.61.</p></div><p class="say">150.61 birr went out.</p></div>
+    <div class="cap"><div class="note"><i>S</i><span><b>SantimMap</b>Spent today: 256.24</span><time>18:00</time></div><p class="say">The whole day, in one line.</p><p class="lead">You choose the time. The app writes it on your phone, with no internet.</p></div>
+  </div>
+</div></section>
+
+<section class="shops"><div class="wrap"><div class="head"><h2>Three things it is good at.</h2><p>Real screens from the app, with example payments. Your own numbers never leave your phone.</p></div>
+  <div class="row">
+    <article class="shop" style="--w:#FF9BB8;--a:#F0503A"><h3>Saying it simply</h3><div class="aw"></div><div class="win"><img src="../shared/img/home.webp" width="408" height="862" loading="lazy" alt="Home screen: Nothing came in. 246.24 birr went out."></div><p>What came in and what went out. In English or Amharic, with the Ethiopian calendar if you like.</p></article>
+    <article class="shop" style="--w:#FFD04A;--a:#2E9E6B"><h3>Remembering what it was for</h3><div class="aw"></div><div class="win"><img src="../shared/img/sort.webp" width="408" height="862" loading="lazy" alt="Sorting screen with categories such as rent, food and family"></div><p>Pick rent, food or family once. Next time that person is sorted for you.</p></article>
+    <article class="shop" style="--w:#7FD3A8;--a:#1D5FCB"><h3>Showing where it went</h3><div class="aw"></div><div class="win"><img src="../shared/img/where-it-went.webp" width="408" height="862" loading="lazy" alt="The month split by category"></div><p>The month by category, and a limit that tells you when you go over it.</p></article>
+  </div></div><div class="pave"></div></section>
+
+<section class="side"><div class="wrap"><h2>No internet on board.</h2><div class="t">
+  <p>Android asks every app to name what it needs. SantimMap does not ask for the internet, so it cannot send your messages anywhere. No account, no adverts, no server.</p>
+  <p><strong>It knows 32 banks and wallets.</strong> CBE, Telebirr and Awash are checked against real messages. The other 29 follow known wordings and still need checking.</p>
+  <p><a href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener">Read the code</a> or <a href="https://github.com/Natnael-Dev/SantimMap/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">help with your bank</a>.</p></div></div></section>
+
+<section class="end" id="get"><div class="wrap"><div><h2>Get in, there is room.</h2><div class="acts"><a class="btn main big" data-apk="arm64" href="https://github.com/Natnael-Dev/SantimMap/releases/latest">Download the app</a><a class="btn big" href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener">Star on GitHub</a></div>
+  <p class="free">Free. Android 8 or later. Version <span data-release="version">1.1.0</span>, <span data-release="arm64">18.8 MB</span>.</p></div>
+  <div><ol><li><b>Open the file</b>Android asks to allow installs from your browser. Allow it this once.</li><li><b>Tap “Read my bank messages”</b>On Android 15 you may first need Settings, SantimMap, three dots, “Allow restricted settings”.</li><li><b>“Not compatible”?</b>Take the <a data-apk="arm32" href="https://github.com/Natnael-Dev/SantimMap/releases/latest">file for older phones</a>.</li></ol>
+  <div class="qr"><img src="../shared/img/qr.svg" width="112" height="112" alt="QR code that opens the latest release"><span>On a computer? Point your phone here.</span></div></div></div>
+  <div class="park" id="park" aria-hidden="true"></div></section>
+</main>
+<footer><div class="wrap"><a href="https://github.com/Natnael-Dev/SantimMap" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/docs/PRIVACY.md" target="_blank" rel="noopener">Privacy</a><a href="https://github.com/Natnael-Dev/SantimMap/blob/main/LICENSE.md" target="_blank" rel="noopener">MIT licence</a><p>SantimMap is not connected to any bank. Bank names belong to their banks. All payments shown are invented.</p></div></footer>
+<script src="../shared/release.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+/* ---- Cut paper. Every corner is nudged a little, always the same way, so edges look cut by hand. ---- */
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647,j=n=>(rnd()-.5)*n;
+const poly=(pts,f,w=5)=>`<path fill="${f}" d="M${pts.map(([x,y])=>`${(x+j(w)).toFixed(1)} ${(y+j(w)).toFixed(1)}`).join('L')}z"/>`;
+const box=(x,y,w,h,f,k=4)=>poly([[x,y],[x+w,y],[x+w,y+h],[x,y+h]],f,k);
+const blob=(x,y,r,f,n=9,sq=1)=>poly([...Array(n)].map((_,i)=>{const a=i/n*6.283,q=r*(.88+rnd()*.24);return[x+Math.cos(a)*q,y+Math.sin(a)*q*sq]}),f,0);
+const svg=(w,s)=>`<svg viewBox="0 0 ${w} 600" width="${w}" height="600">${s}</svg>`;
+const G=472;                 // pavement line
+let glow='';                 // windows and lamps that come on in the evening
+const win=(x,y,w,h,lit=.6,f='#35406B')=>{if(rnd()<lit)glow+=box(x,y,w,h,'#FFD978',3);return box(x,y,w,h,f,3)};
+
+// Far: the hills above the city
+let far='';
+const ridge=(y0,a,f,step)=>{const p=[[0,600]];for(let x=0;x<=2700;x+=step)p.push([x,y0+Math.sin(x/310+a)*46+Math.sin(x/130+a*2)*20+j(24)]);p.push([2700,600]);return poly(p,f,0)};
+far+=ridge(190,1,'#8FB8C9',90)+ridge(262,3.400,'#5FA38C',75);
+for(let x=20;x<2700;x+=46){const y=292+j(40),h=44+rnd()*36;far+=poly([[x-11,y+50],[x,y-h],[x+11,y+50]],rnd()<.5?'#3F8570':'#4A9179',5)}
+
+// Middle: flats, half-built towers, the light rail
+let mid='';
+const cols=['#F6C48B','#E9E1D2','#F2A48E','#BFD9DE','#D9C7E8','#F3D98C'];
+for(let x=-20,i=0;x<3700;i++){const w=130+rnd()*110,h=130+rnd()*150,y=G-30-h,c=cols[i%6];
+  if(i%5===3){ // a tower still going up: floors, posts, eucalyptus poles
+    for(let k=0;k<5;k++)mid+=box(x,y+k*h/5,w,11,'#A7A3AD',3);
+    for(let k=0;k<5;k++)mid+=box(x+6+k*(w-20)/4,y,8,h,'#B9B5BF',3);
+    for(let k=0;k<7;k++)mid+=poly([[x-8+k*w/6,y-26+j(14)],[x-4+k*w/6,y-26],[x+2+k*w/6,G],[x-3+k*w/6,G]],'#B07B4A',2);
+  }else{mid+=box(x,y,w,h+40,c,6);
+    const n=Math.floor(w/42),m=Math.floor(h/46);for(let a=0;a<n;a++)for(let b=0;b<m;b++)mid+=win(x+16+a*(w-24)/n,y+18+b*44,21,25,.5,'#5B6C94');
+    if(i%3===0)mid+=box(x+w*.3,y-26,34,28,'#35406B',4); // water tank
+  }
+  x+=w+14+rnd()*36}
+const midGlow=glow;glow='';
+mid+=box(-20,330,3800,20,'#CFC9C2',3)+box(-20,350,3800,8,'#A9A29C',2);
+for(let x=60;x<3700;x+=235)mid+=poly([[x-14,358],[x+34,358],[x+22,G],[x-2,G]],'#BDB6AF',4);
+// the train is green and white, like the real one
+let tr='';for(let k=0;k<3;k++){const x=1180+k*206;tr+=box(x,266,200,62,'#fff',3)+box(x,300,200,28,'#2E9E6B',3);for(let q=0;q<5;q++)tr+=box(x+12+q*37,276,27,20,'#35406B',2)}
+mid+=tr;
+
+// Near: the street with the stops
+let near='';const W=5600;
+const tree=(x,s,a,b)=>{near+=poly([[x-7,G],[x-4,G-150*s],[x+5,G-150*s],[x+9,G]],'#7A4E3A',5);for(const[dx,dy,r]of[[-40,-160,46],[34,-168,50],[-4,-212,54],[-62,-190,30],[66,-204,32]])near+=blob(x+dx*s,G+dy*s,r*s,dx%4?a:b,10,.86);for(let i=0;i<9;i++)near+=blob(x+j(150)*s,G+4+j(8),4,b,5,.6)};
+const person=(x,skin,top,leg,h=1)=>{near+=box(x-9,G-34*h,7,36*h,leg,2)+box(x+3,G-34*h,7,36*h,leg,2)+poly([[x-14,G-32*h],[x-11,G-78*h],[x+12,G-78*h],[x+15,G-32*h]],top,4)+blob(x+1,G-92*h,11,skin,9)+poly([[x-11,G-93*h],[x-8,G-106*h],[x+9,G-106*h],[x+13,G-94*h]],'#241B22',3)};
+const shop=(x,w,h,wall,sign,signC,name,a1,a2,wares)=>{const y=G-h;near+=box(x,y,w,h,wall,5);
+  for(let i=0;i<w/15;i++)near+=box(x-8+i*15.600,y-20,15,24,i%2?'#8D96A8':'#A9B1C1',3);
+  near+=box(x+18,y+16,w-36,54,sign,5)+`<text x="${x+w/2}" y="${y+56}" text-anchor="middle" font-family="Agbalumo" font-size="41" fill="${signC}">${name}</text>`;
+  near+=box(x+22,y+104,w*.56,h-160,'#35406B',4);glow+=box(x+22,y+122,w*.56,h-178,'#FFD978',3);
+  near+=wares(x+26,G-62,w*.54);
+  near+=box(x+w*.7,y+110,w*.21,h-110,'#5A3A2E',4);glow+=box(x+w*.7+6,y+122,w*.21-12,h-124,'#FFB95E',3);
+  const n=Math.round((w+10)/26);for(let i=0;i<n;i++){const ax=x-6+i*(w+12)/n,aw=(w+12)/n;near+=poly([[ax+6,y+82],[ax+aw+4,y+82],[ax+aw,y+118],[ax+aw/2,y+127],[ax,y+118]],i%2?a1:a2,2)}};
+const rows=(f,n,r)=>(x,y,w)=>{let s='';for(let q=0;q<2;q++)for(let i=0;i<n;i++)s+=blob(x+14+i*(w-22)/(n-1),y-14-q*46,r,f[(i+q)%f.length],8,.75);for(let q=0;q<2;q++)s+=box(x,y-3-q*46,w,6,'#C98B52',2);return s};
+const cards=(x,y,w)=>{let s='';for(let q=0;q<2;q++)for(let i=0;i<5;i++)s+=box(x+8+i*(w-14)/5,y-64+q*34,w/5-10,26,['#FFB52E','#F0503A','#2E9E6B','#8E6BE0','#fff'][(i+q*2)%5],3);return s};
+tree(180,1.150,'#2E9E6B','#46B27E');person(300,'#8A5A3C','#F0503A','#35406B');person(334,'#6E4630','#fff','#7A4E3A',.8);
+shop(520,300,230,'#7FD3A8','#fff','#1C1A33','Tailor','#fff','#8E6BE0',(x,y,w)=>[0,1,2].map(i=>poly([[x+14+i*50,y-86],[x+40+i*50,y-86],[x+50+i*50,y],[x+4+i*50,y]],['#fff','#F0503A','#FFB52E'][i],5)).join(''));
+tree(960,1.300,'#8E6BE0','#A98BEF');person(1090,'#6E4630','#FFB52E','#1D5FCB');
+shop(1240,330,272,'#FF9BB8','#1D5FCB','#fff','Bakery','#fff','#F0503A',rows(['#D9924A','#E8AB62'],6,15));person(1640,'#8A5A3C','#2E9E6B','#35406B');
+tree(1790,1.100,'#2E9E6B','#46B27E');
+shop(1930,250,246,'#FFD04A','#fff','#1C1A33','Keys','#F0503A','#FFD04A',cards);
+shop(2215,300,262,'#8CCBEF','#F0503A','#1C1A33','Airtime','#1D5FCB','#fff',cards);person(2570,'#5F3B2A','#8E6BE0','#1C1A33');person(2604,'#8A5A3C','#fff','#F0503A',.92);
+tree(2760,1.350,'#8E6BE0','#A98BEF');
+shop(2990,340,280,'#F9A65A','#2E9E6B','#1C1A33','Lunch','#fff','#2E9E6B',rows(['#F0503A','#FFB52E','#2E9E6B'],6,15));
+// two umbrellas outside for the lunch tables
+for(const x of[3400,3530]){near+=box(x-4,G-124,8,126,'#5A3A2E',2)+poly([[x-72,G-116],[x-30,G-150],[x,G-160],[x+32,G-150],[x+72,G-116]],x<3500?'#F0503A':'#FFB52E',5)+box(x-34,G-44,68,8,'#fff',3)+box(x-3,G-40,6,40,'#fff',2)}
+person(3465,'#6E4630','#1D5FCB','#35406B');
+tree(3700,1.200,'#2E9E6B','#46B27E');tree(3850,.9,'#46B27E','#2E9E6B');
+// home: flats with washing on the balconies
+{const x=4020,y=G-292;near+=box(x,y,430,292,'#F2A48E',5);for(let r=0;r<3;r++)for(let c=0;c<4;c++){near+=win(x+24+c*101,y+24+r*88,56,50,.9)+box(x+14+c*101,y+66+r*88,78,14,'#fff',3);if((r+c)%3===0)for(let q=0;q<3;q++)near+=box(x+20+c*101+q*23,y+80+r*88,18,22,['#1D5FCB','#FFD04A','#8E6BE0'][q],4)}}
+person(4490,'#8A5A3C','#FFD04A','#1D5FCB');person(4522,'#6E4630','#F0503A','#35406B',.7);
+tree(4640,1.300,'#8E6BE0','#A98BEF');
+shop(4790,300,240,'#7FD3A8','#FFB52E','#1C1A33','Corner shop','#fff','#1D5FCB',rows(['#F0503A','#2E9E6B','#FFB52E'],5,14));
+tree(5210,1.150,'#2E9E6B','#46B27E');shop(5330,280,246,'#FF9BB8','#fff','#1C1A33','Books','#FFB52E','#fff',cards);
+for(let x=60;x<W;x+=620){near=box(x-4,G-300,8,300,'#4B4966',2)+box(x-4,G-300,62,7,'#4B4966',2)+box(x+38,G-296,30,10,'#fff',2)+near;glow+=blob(x+53,G-278,26,'#FFE9A8',10,.8)}
+let dash='';for(let x=20;x<W;x+=150)dash+=box(x,540,78,9,'#fff',3);
+
+$('far').innerHTML=svg(2700,far);$('mid').innerHTML=svg(3700,mid);$('near').innerHTML=svg(W,near+dash);
+
+/* The taxi: white above, blue below, with the running total on its roof board. */
+const wheel=x=>`<g class="wh" style="transform-origin:${x}px 236px"><circle cx="${x}" cy="236" r="31" fill="#1C1A33"/><circle cx="${x}" cy="236" r="16" fill="#C9CED9"/><path d="M${x-13} 236h26M${x} 223v26" stroke="#6B7083" stroke-width="5"/></g>`;
+const face=(x,s,h)=>`<circle cx="${x}" cy="128" r="14" fill="${s}"/><path d="M${x-15} 126q0-19 16-18 15 0 14 18-14-8-30 0z" fill="#241B22"/><path d="M${x-22} 160q2-19 22-19t22 19z" fill="${h}"/>`;
+const taxi=(small,big)=>`<svg viewBox="0 0 440 270"><g class="body">
+<path d="M52 34L56 84M252 34l-4 50" stroke="#1C1A33" stroke-width="7"/><rect x="26" y="-14" width="254" height="78" rx="6" fill="#1C1A33"/><text x="42" y="13" font-family="Figtree" font-weight="700" font-size="20" fill="#fff" class="bt">${small}</text><text x="42" y="51" font-family="Agbalumo" font-size="33" fill="#FFE27A" class="bn">${big}</text>
+<path d="M14 232V108q1-26 28-28h262q24 1 38 19l36 53 38 10q14 5 14 24v46z" fill="#fff"/>
+<path d="M14 232v-62l366-6 36 8q14 5 14 24v36z" fill="#1D5FCB"/><path d="M14 176l372-5" stroke="#fff" stroke-width="5"/>
+<path d="M32 97h68v63H30zM112 97h72v63h-72zM196 97h66v63h-66z" fill="#35406B"/><path d="M276 97h26q14 1 22 13l34 50h-82z" fill="#35406B"/>
+<g clip-path="inset(0)">${face(64,'#8A5A3C','#FFB52E')}${face(150,'#6E4630','#F0503A')}${face(300,'#8A5A3C','#7FD3A8')}</g>
+<path d="M306 160l8-22" stroke="#1C1A33" stroke-width="6" stroke-linecap="round"/>
+<g><circle cx="230" cy="122" r="16" fill="#5F3B2A"/><path d="M213 120q0-22 18-21 17 0 16 21-16-9-34 0z" fill="#F0503A"/><path d="M200 162q2-24 30-24t31 24z" fill="#FFD04A"/><g class="arm"><path d="M250 152l28-34" stroke="#FFD04A" stroke-width="15" stroke-linecap="round"/><circle cx="281" cy="113" r="8" fill="#5F3B2A"/></g></g>
+<path d="M190 98v130M270 98v130" stroke="#123F8C" stroke-width="3" opacity=".55"/><path d="M246 184h14M176 184h-14" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+<path d="M408 176q18 2 20 18h-20z" fill="#FFE27A"/><rect x="8" y="180" width="9" height="24" fill="#F0503A"/><path d="M6 226h428v12H6z" fill="#1C1A33"/></g>
+<path d="M66 234a36 36 0 0172 0zM304 234a36 36 0 0172 0z" fill="#1C1A33"/>${wheel(102)}${wheel(340)}</svg>`;
+$('bus').innerHTML=taxi('Spent today','0 birr');$('park').innerHTML=taxi('Next stop','Your phone');
+$('lights').innerHTML=svg(W,glow);
+const midL=document.createElement('div');midL.innerHTML=svg(3700,midGlow);midL.className='layer';midL.style.opacity=0;$('lights').before(midL);
+
+/* ---- The day ---- */
+const PAY=[95.63,10,150.61],STOPS=[0,1500,2460,3290,4330]; // where the taxi stands at each stop
+const total=i=>PAY.slice(0,Math.min(i,3)).reduce((a,b)=>a+b,0);
+const caps=[...document.querySelectorAll('.cap')],stage=$('stage'),ride=$('ride'),bus=$('bus'),wheels=[...bus.querySelectorAll('.wh')],bn=bus.querySelector('.bn');
+const mq=matchMedia('(prefers-reduced-motion:reduce)');
+let u=1,vw=0,bx=0,x0=0,len=1,now=-1,last=0,timer;
+const ease=t=>t<.5?2*t*t:1-(2-2*t)**2/2;
+function size(){vw=stage.clientWidth;const r=$('far').getBoundingClientRect().height;u=r/600;bx=vw<760?vw*.5:vw*.36;x0=bx/u;bus.style.left=bx+'px';len=ride.offsetHeight-stage.clientHeight;draw()}
+// Each leg: drive for 58% of the way, then stand at the stop.
+function where(p){const t=p*4.600+.0;if(t<.35)return[x0,0,0];const q=Math.min(3.999,(t-.35)),i=Math.floor(q),f=q-i,a=i?STOPS[i]:x0,k=Math.min(1,f/.56);return[a+(STOPS[i+1]-a)*ease(k),i+(k>=.93?1:0),i+k]}
+function draw(){
+  const calm=mq.matches;document.documentElement.classList.toggle('calm',calm);
+  const p=calm?.9:Math.max(0,Math.min(1,scrollY/len)),[x,i,d]=where(p);
+  const off=x-x0,day=d/4;
+  $('near').style.transform=$('lights').style.transform=`translate3d(${-off*u}px,0,0)`;
+  $('mid').style.transform=midL.style.transform=`translate3d(${-off*u*.42}px,0,0)`;
+  $('far').style.transform=`translate3d(${-off*u*.16}px,0,0)`;
+  for(const w of wheels)w.style.transform=`rotate(${off/31*57.3/1.100}deg)`;
+  $('dawn').style.opacity=1-Math.min(1,day/.2);
+  const e=Math.max(0,Math.min(1,(d-3.200)/.7));$('dusk').style.opacity=e;$('night').style.opacity=e*.22;$('lights').style.opacity=midL.style.opacity=Math.max(0,e*1.600-.6);
+  const H=stage.clientHeight;$('sun').style.transform=`translate(${vw*(.62+.24*day)}px,${H*(.34-.24*Math.sin(day*Math.PI))}px)`;
+  if(i!==now){now=i;caps.forEach((c,k)=>{c.classList.toggle('on',k===i);c.inert=!calm&&k!==i});bn.textContent=(i?total(i).toFixed(2).replace('.00',''):0)+' birr'}
+  if(x!==last){last=x;bus.classList.add('moving');bus.classList.remove('stopped');clearTimeout(timer);timer=setTimeout(()=>{bus.classList.remove('moving');if(now)bus.classList.add('stopped')},140)}
+}
+let tick=0;addEventListener('scroll',()=>{if(!tick)tick=requestAnimationFrame(()=>{tick=0;if(scrollY<ride.offsetHeight+200)draw()})},{passive:true});
+new ResizeObserver(size).observe(stage);mq.addEventListener('change',()=>{now=-1;size()});size();
+}
+</script>
+</body>
+</html>
