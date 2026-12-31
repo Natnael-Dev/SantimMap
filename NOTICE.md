@@ -6,4 +6,8 @@ The logos in `assets/banks` are trademarks of their banks. They are used only to
 
 ## Fonts
 
-The fonts in `assets/fonts` are under the SIL Open Font License. See [OFL.txt](assets/fonts/OFL.txt).
+The fonts in `assets/fonts` and `site/fonts` are under the SIL Open Font License. See [OFL.txt](assets/fonts/OFL.txt).
+
+## The app inside the landing page
+
+`site/app` is SantimMap built for the browser. It includes Flutter and Skia (CanvasKit), under BSD licences, and SQLite, which is in the public domain. The licences of every package are in `site/app/assets/NOTICES`, and inside the app under Settings, Licences.
