@@ -13,10 +13,12 @@ function pic(name, width, ahead) {
   e.next = width; if (!e.wait) { e.wait = ahead ? 1 : 2; (ahead ? later : queue).push(e); work(); } else if (e.wait === 1 && !ahead && later.includes(e)) { later.splice(later.indexOf(e), 1); queue.push(e); e.wait = 2; }
   return e;
 }
-async function load(e) { const w = e.next;
-  e.blob ||= await fetch(`img/${e.name}.${kind}`).then(r => { if (!r.ok) throw r.status; return r.blob(); });
-  let img; try { img = await createImageBitmap(e.blob, { resizeWidth: w, resizeQuality: 'high' }); } catch { try { img = await createImageBitmap(e.blob); } catch (x) { e.blob = null; if (kind === 'avif') { kind = 'webp'; return load(e); } throw x; } }
-  e.img?.close(); if (!e.img) e.at = performance.now(); e.img = img; e.w = w; e.tries = 0;
+async function load(e) { const w = e.next, as = kind;
+  try {
+    e.blob ||= await fetch(`img/${e.name}.${as}`).then(r => { if (!r.ok) throw r.status; return r.blob(); });
+    let img; try { img = await createImageBitmap(e.blob, { resizeWidth: w, resizeQuality: 'high' }); } catch { img = await createImageBitmap(e.blob); }
+    e.img?.close(); if (!e.img) e.at = performance.now(); e.img = img; e.w = w; e.tries = 0;
+  } catch (x) { e.blob = null; if (as === 'webp') throw x; if (e.tries || x instanceof DOMException) kind = 'webp'; throw x; } // no AVIF here: WebP from now on
 }
 function work() { // what is on the screen comes first; the road ahead waits for it
   while (busy < 4 && (queue.length || (later.length && !busy))) { const e = queue.shift() || later.shift(); busy++;
