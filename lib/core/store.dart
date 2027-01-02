@@ -369,7 +369,7 @@ class Store extends ChangeNotifier {
         for (final e in extra.entries)
           if (bankOn(e.value)) e.key,
       ], since);
-      await ledger.ingest(got, extraSenders: extra, old: newRules || all);
+      await ledger.ingest(got, extraSenders: extra, old: cursor == null || all);
       if (newRules) await ledger.put('reader', '$readerVersion');
       final next = got.isEmpty ? null : min(today, got.map((m) => m.at).fold(cursor ?? 0, max));
       if (next != null && next != stored) await ledger.put('cursor', '$next');

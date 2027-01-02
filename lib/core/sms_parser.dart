@@ -171,11 +171,13 @@ final _card = [
   _re('\\byou have (?:just |successfully )?spent (?=$_money (?:at|using|with)\\b)'),
 ];
 const _foreign = r'(?:USD|EUR|GBP|AED|SAR|CNY|KES)\b|[$€£]';
-final _dated = _re(r'\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b');
+
+/// The day of a purchase. Adverts name the day something ends: "until 31/01/2027".
+final _dated = _re(r'(?<!\b(?:until|till|before|by|to) )\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b');
 final _shop = _re(r'\bat (?!\d)(.+?)(?= on \d| at \d| using | with | was | has | is |[,(;]|$)');
 
 final _approved = _re(r'\b(?:was|is|has been) (?:successful|successfully|approved|completed)\b');
-final _advert = _re(r'\b(?:win|get|gets|gift|free|offer|discount|cash ?back|bonus|reward|prize|chance|lucky|enjoy|earn|save|draw|raffle|until|before)\b|[%!]');
+final _advert = _re(r'\b(?:win|get|gets|gift|free|offer|discount|cash ?back|bonus|reward|prize|chance|lucky|enjoy|earn|save)\b|[%!]');
 
 /// The message says nothing but that there was a purchase: "Card purchase of ETB 5 at X."
 final _bareCard = _re('^(?:dear [^,:]+[,:] ?)?(?:an? |your )?(?:\\w+ )?(?:purchase|transaction|payment) (?:of |for )?$_money at\\b');
@@ -291,8 +293,9 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
       if (bought != null && (done || _re(r'\bcharged\b').hasMatch(t))) return Unclear('direction', balance: _bal(t));
     } else if (bought != null && (done || _masked.hasMatch(t) || (hint && !advert))) {
       o = card = bought;
-    } else if ((bought != null && !advert && _dated.hasMatch(t)) || ((hint || !advert) && _bareCard.hasMatch(t))) {
-      // An advert can name a date too, so a date alone is not proof.
+    } else if ((bought != null && _dated.hasMatch(t)) || ((hint || !advert) && _bareCard.hasMatch(t))) {
+      // A date alone is not proof, but it is never passed over: a shop can be
+      // called "Save More", and a receipt can end with "Enjoy!".
       return const Unclear('direction');
     }
   }

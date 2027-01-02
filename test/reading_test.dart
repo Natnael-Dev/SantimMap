@@ -133,7 +133,15 @@ void main() {
       ]) {
         expect(parseSms(Bank.dashen, s, at), isNot(isA<Payment>()), reason: s);
       }
-      expect(unclear(Bank.dashen, 'Card purchase of ETB 250.00 at EXAMPLE SHOP on 24/12/2026.'), 'direction');
+      for (final s in [
+        'Card purchase of ETB 250.00 at EXAMPLE SHOP on 24/12/2026.',
+        'Purchase of ETB 250.00 at SAVE MORE MARKET on 24/12/2026.',
+        'Purchase of ETB 250.00 at QUICK DRAW CAFE on 24/12/2026 10:00.',
+        'POS transaction of ETB 250.00 at EXAMPLE SHOP on 24/12/2026. Report before 48 hours if this was not you.',
+        'POS purchase of ETB 250.00 at EXAMPLE SHOP on 24/12/2026. Enjoy shopping!',
+      ]) {
+        expect(unclear(Bank.dashen, s), 'direction', reason: s);
+      }
       expect(unclear(Bank.dashen, 'Your card was charged ETB 250.00 at EXAMPLE SHOP on 24/12/2026.'), 'direction');
     });
     test('a bare purchase is asked about, an advert is not', () {
