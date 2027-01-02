@@ -118,8 +118,10 @@ class Payment extends SmsResult {
   int get total => isIn ? amount : amount + fee;
 }
 
-const _cur = r'(?:ETB|Birr|Br\.?)';
-const _money = '(?:(?:$_cur|ብር)\\s*-?\\s*($amountPattern|\\.\\d{2}\\b)|($amountPattern)\\s*(?:$_cur\\b|ብር))';
+// The end of "telebirr 251900000001" is not a currency.
+const _cur = r'(?:ETB|(?<!\btele[- ]?)Birr|Br\.?)';
+// A phone or account number before the currency is not the amount.
+const _money = '(?:(?:$_cur|ብር)\\s*-?\\s*($amountPattern|\\.\\d{2}\\b)|(?<![\\d.,*])(?!\\d{9})($amountPattern)\\s*(?:$_cur\\b|ብር))';
 const _loose = '(?:$_cur\\s*)?($amountPattern)';
 
 RegExp _re(String s) => RegExp(s, caseSensitive: false);
@@ -159,6 +161,34 @@ final _in = [
   _re(r'\btti galeera\b'), // Afaan Oromo: has entered the account
 ];
 
+/// A card payment often names no direction, only a purchase. An advert can use the
+/// same words, so this counts only beside proof that something happened.
+final _card = [
+  _re(
+    '(?<!\\b(?:every|each|any|next|first|your|minimum) (?:\\w+ )?)\\b(?:purchase|(?:POS|card) (?:purchase |payment )?(?:transaction|purchase|payment)) (?:of |for )?(?=$_cur|\\d|$_foreign)',
+  ),
+  _re('\\bcard (?:(?:ending|number|no\\.?)(?: in| with)? )?(?:[\\d*x]+ )?(?:has been|was|is) (?:successfully )?(?:charged|used)\\b(?=$_run(?:$_cur|$_foreign))'),
+  _re('\\byou have (?:just |successfully )?spent (?=$_money (?:at|using|with)\\b)'),
+];
+const _foreign = r'(?:USD|EUR|GBP|AED|SAR|CNY|KES)\b|[$€£]';
+final _happened = _re(r'\b(?:was|is|has been) (?:successful|successfully|approved|completed)\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b');
+final _shop = _re(r'\bat (?!\d)(.+?)(?= on \d| at \d| using | with | was | has | is |[,(;]|$)');
+
+/// A one-time code is in the message itself, not only a warning to keep it secret.
+final _codeGiven = _re('(?:otp|password|pin|code)\\b[^.]{0,25}?\\b\\d{4,8}\\b|\\b\\d{4,8} is (?:your|the)\\b');
+
+/// The wallet got the money, so the bank's own account did not.
+final _toTelebirr = _re(
+  r'\b(?:credited|deposited|transferred|sent) (?:successfully )?(?:in)?to (?:your |the |a )?(?:(?:account|wallet|number) )?(?:tele-? ?birr\b|\+?\d+ \(tele-? ?birr\b)'
+  r'|\btele-? ?birr (?:(?:account|wallet|number|no\.?) ){0,2}(?:\+?[\d*x]+ )?(?:\([^)]*\) )?(?:has been|have been|was|is) (?:successfully )?(?:credited|deposited)\b',
+);
+final _toPhone = _re(r'(?<!\byour (?:[\w-]+ ){0,3})(?<![\d*])(?:\+?251|0)[79]\d{8} (?:\([^)]*\) )?(?:has been|was|is) (?:successfully )?credited\b');
+final _fromYour = _re(r'''\bfrom your (?:bank )?(?:account|acct|a/?c)\b''');
+const _phoneWallets = {Bank.telebirr, Bank.mpesa, Bank.cbeBirr, Bank.coop};
+
+/// "If you are unable to open the link, call us" says nothing about this payment.
+final _advice = _re(r'\b(?:if|in case|should you)\b(?:[^.,።]|[.,](?=\d))*');
+
 /// Cash given to an M-PESA agent raises the balance, but it is most likely the
 /// person's own cash. It is not counted as income, and the person is asked.
 final _agent = _re('\\byou have (?:successfully )?deposited\\b(?=$_run\\bagent\\b)');
@@ -175,13 +205,14 @@ final _failed = _re(
 );
 final _reversed = _re(r'\b(?:revers(?:ed|al)|refund(?:ed)?)\b|ተመላሽ');
 final _code = _re(r'\b(?:otp|one[- ]time (?:password|pin|code)|verification code|secret code|security code|activation code)\b');
-final _moves = _re(r'debit|credit|transfer|paid|payment|received|withdraw|deposit|ተላል|ገቢ|ወጪ|ከፍለ|ተቀብለ|herreega');
+final _moves = _re(r'debit|credit|transfer|paid|payment|purchase|\bspent\b|\bcharged\b|received|withdraw|deposit|ተላል|ገቢ|ወጪ|ከፍለ|ተቀብለ|herreega');
 // A masked account number, such as 1****0001, is evidence too.
 final _evidence = _re(r'\d*[*x]{2,}\d{3,}|balance|\bbal\b|(?:transaction|txn) (?:number|id)|\bref|receipt|loan id|outstanding credit|hafteen herreega|ቀሪ|ሂሳብ|ሒሳብ');
 final _anyMoney = _re('$_money|$amountPattern\\s*ብር|ብር\\s*$amountPattern');
 
-final _charge = _re('(?:service )?(?:charge|fee|commission)s?\\s*(?:\\([^)]*\\)\\s*)?(?:of|is|:|-)?\\s*$_loose');
-final _vat = _re('(?:VAT|\\bTax(?= [\\d.,]+\\s*Br))\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:on the (?:service )?(?:charge|fee))?\\s*(?:of|is|:|-)?\\s*$_loose');
+// "Coffee 250" is a shop and not a fee of 250.
+final _charge = _re('(?<![a-z])(?:service ?)?(?:charge|fee|commission)s?\\s*(?:\\([^)]*\\)\\s*)?(?:of|is|:|-)?\\s*$_loose');
+final _vat = _re('(?:(?<![a-z])VAT|\\bTax(?= [\\d.,]+\\s*Br))\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:on the (?:service )?(?:charge|fee))?\\s*(?:of|is|:|-)?\\s*$_loose');
 final _recovery = _re('(?:disaster (?:risk )?(?:recovery|response|fund)|EDRRF|DRRF)(?: fund)?\\s*(?:\\(\\d+(?:\\.\\d+)?%\\))?\\s*(?:of|is|:)?\\s*$_loose');
 final _recoveryBefore = _re('\\bpaid $_loose\\s*$_cur?\\s*for \\d+% disaster\\b');
 final _total = _re('\\btotal(?: amount)?\\s*(?:of|is|:)?\\s*$_loose');
@@ -234,7 +265,18 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
 
   Match? first(List<RegExp> rs) => rs.map((r) => r.firstMatch(t)).nonNulls.firstOrNull;
   final agent = bank == Bank.mpesa ? _agent.firstMatch(t) : null;
-  final o = first(_out), i = first(_in) ?? agent;
+  var o = first(_out), i = first(_in) ?? agent;
+  final said = t.replaceAll(_advice, '');
+  final failed = _failed.hasMatch(said), reversed = _reversed.hasMatch(said);
+  Match? card;
+  if (o == null && i == null && !failed && !reversed && !_codeGiven.hasMatch(t) && (_evidence.hasMatch(t) || _happened.hasMatch(t))) {
+    o = card = first(_card);
+  }
+  if (i != null && o == null && bank != Bank.telebirr && (_toTelebirr.hasMatch(t) || (!_phoneWallets.contains(bank) && _toPhone.hasMatch(t)))) {
+    if (!_fromYour.hasMatch(t)) return Unclear('direction', balance: _bal(t));
+    o = i;
+    i = null;
+  }
   // Beside a payment, a gift of airtime makes the message unclear, not worthless.
   if (o == null && _airtime.hasMatch(t)) return const Ignored('airtime');
   if (o == null && _asked.hasMatch(t)) return Unclear('direction', balance: _bal(t));
@@ -242,8 +284,8 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   if (o == null && i == null) {
     if (_code.hasMatch(t)) return const Ignored('code');
     if (_held.hasMatch(t)) return const Ignored('held');
-    if (hasMoney && _reversed.hasMatch(t) && _evidence.hasMatch(t)) return Unclear('reversed', balance: _bal(t));
-    if (_failed.hasMatch(t)) return const Ignored('failed');
+    if (hasMoney && reversed && _evidence.hasMatch(t)) return Unclear('reversed', balance: _bal(t));
+    if (failed) return const Ignored('failed');
     if (_overdue.hasMatch(t)) return const Ignored('info');
     if (hasMoney && _loanGiven.hasMatch(t)) return const Unclear('loan');
     if (hasMoney && _moves.hasMatch(t) && _evidence.hasMatch(t)) {
@@ -286,8 +328,8 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   if ((bank == Bank.telebirr && _ownSaving.hasMatch(t)) || (i != null && _elsewhere(bank, t))) {
     return Unclear('direction', amount: amount, balance: balance);
   }
-  if (_reversed.hasMatch(t)) return Unclear('reversed', amount: amount, balance: balance);
-  if (_failed.hasMatch(t)) return Unclear('failed', amount: amount, balance: balance);
+  if (reversed) return Unclear('reversed', amount: amount, balance: balance);
+  if (failed) return Unclear('failed', amount: amount, balance: balance);
   if (amount == null || amount == 0) return Unclear('amount', balance: balance);
   if (i != null && _loan.hasMatch(t)) return Unclear('loan', amount: amount, balance: balance);
 
@@ -305,7 +347,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     if (stated >= amount) fee = stated - amount;
   }
   if (isIn && fee > 0) warning = 'fee';
-  if (!isIn && fee == 0 && _re('(?:charge|fee|commission|VAT)\\b[^.]*?$_money').hasMatch(t)) warning = 'fee';
+  if (!isIn && fee == 0 && _re('(?<![a-z])(?:charge|fee|commission|VAT)\\b[^.]*?$_money').hasMatch(t)) warning = 'fee';
   if (balance == null && _re(r'\bbalance\b').hasMatch(t)) warning ??= 'balance';
 
   String? link;
@@ -333,6 +375,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
     party = _re(r'\bfor a transfer made by (?!through\b)(.+?) through\b').firstMatch(t)?[1];
   } else {
     final words = after ? sentence : '$lead ${verb[0]} $sentence';
+    final shop = card == null ? null : _shop.firstMatch(sentence);
     final named = _re(isIn ? r'\bfrom (?:account )?\S*\d \(([^)]+)\)' : r'\bto (?:account )?\S*\d \(([^)]+)\)').firstMatch(words);
     // "Example Person has sent ETB 50 to your account"
     final giver = !isIn || !_re('^has (?!been)').hasMatch(verb[0]!) ? null : _re(r'^(?:dear [^,]+, ?)?(.+?) ?$').firstMatch(lead);
@@ -340,6 +383,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
         named?[1] ??
         _re(r'\bpurchased from (.+?)(?= on \d| for plate|[,(]|$)').firstMatch(words)?[1] ??
         giver?[1] ??
+        shop?[1] ??
         _re(
           '\\b(?:${isIn ? 'from|by' : 'to|for'})\\b (?!your\\b|(?:\\w+ )?(?:account|a/?c)\\b|IPS\\b|other bank\\b|transaction\\b|pay\\b)(.+?)(?= on \\d| with | via | at \\d| using | from | by | to | for \\d| for any | ref\\b|[,(;]|\$)',
         ).firstMatch(after ? sentence.substring(am!.end) : sentence)?[1];
