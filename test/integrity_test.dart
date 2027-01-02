@@ -77,6 +77,30 @@ void main() {
     });
   });
 
+  group('messages that arrive in the wrong order', () {
+    String m(bool isIn, int amount, int bal, [String time = '']) =>
+        'Dear xyz your Account 1*****0001 has been ${isIn ? 'credited' : 'debited'} with ETB $amount.00$time. Your Current Balance is ETB $bal.00.';
+    Future<(int, int)> after(List<(String, int)> list) async {
+      final l = await openLedger();
+      await l.ingest([for (final (s, sec) in list) RawSms('CBE', s, ms(24, 10) + sec * 1000)]);
+      final s = await openStore(FakeNative(), ledger: l);
+      return (s.balance ~/ 100, s.gaps.length);
+    }
+
+    test('the first two of an account', () async {
+      expect(await after([(m(false, 10, 80), 0), (m(false, 20, 90), 30)]), (80, 0));
+    });
+    test('the first three, turned round', () async {
+      expect(await after([(m(true, 5, 85), 0), (m(false, 10, 80), 20), (m(false, 20, 90), 40)]), (85, 0));
+    });
+    test('the written time settles two that cancel out', () async {
+      expect(await after([(m(false, 50, 50, ' on 24/12/2026 at 10:00:30'), 60), (m(true, 50, 100, ' on 24/12/2026 at 10:00:10'), 70)]), (50, 0));
+    });
+    test('two hours apart, a missing payment is shown and not explained away', () async {
+      expect(await after([(m(false, 10, 80), 0), (m(false, 20, 90), 7200)]), (90, 1));
+    });
+  });
+
   test('cash given to an agent is not income', () async {
     final l = await openLedger();
     await l.ingest([

@@ -58,15 +58,37 @@ List<Tx> _repair(List<Tx> sorted) {
   return l;
 }
 
+/// Nothing before tells which message is the first of an account. So when the
+/// balances do not fit, one that came at nearly the same time may go first.
+List<Tx> _order(List<Tx> sorted) {
+  var best = _repair(sorted), n = _count(best);
+  final i = sorted.indexWhere((t) => t.balance != null);
+  if (n == 0 || i < 0) return best;
+  for (var j = i + 1; j < min(i + 8, sorted.length); j++) {
+    final late = sorted[j];
+    if (late.balance == null || !_mayBeBefore(late, sorted[i], last: true)) continue;
+    final other = _repair(
+          [...sorted]
+            ..removeAt(j)
+            ..insert(i, late),
+        ),
+        m = _count(other);
+    if (m < n) (best, n) = (other, m);
+  }
+  return best;
+}
+
 /// One account's payments in the order they happened. That is the order they
 /// arrived in, unless the times in the messages fit the bank's balances better.
 List<Tx> bankOrder(Iterable<Tx> list) {
   int by(int a, int b, Tx x, Tx y) => a != b ? a.compareTo(b) : (x.seq != y.seq ? x.seq.compareTo(y.seq) : x.id.compareTo(y.id));
-  final arrived = _repair([...list]..sort((x, y) => by(x.seq, y.seq, x, y)));
+  final arrived = _order([...list]..sort((x, y) => by(x.seq, y.seq, x, y)));
   final n = _count(arrived);
-  if (n == 0) return arrived;
-  final written = _repair([...list]..sort((x, y) => by(x.at.millisecondsSinceEpoch, y.at.millisecondsSinceEpoch, x, y)));
-  return _count(written) < n ? written : arrived;
+  // Two that cancel out fit in both orders. Then the times in them decide.
+  if (n == 0 && list.any((t) => t.balance != null && t.at.millisecondsSinceEpoch == t.seq)) return arrived;
+  final written = _order([...list]..sort((x, y) => by(x.at.millisecondsSinceEpoch, y.at.millisecondsSinceEpoch, x, y)));
+  final w = _count(written);
+  return w < n || w == 0 ? written : arrived;
 }
 
 typedef Checked = ({int balance, List<Gap> gaps, Set<int> agrees});
