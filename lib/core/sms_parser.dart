@@ -165,7 +165,7 @@ final _in = [
 /// same words, so this counts only beside proof that something happened.
 final _card = [
   _re(
-    '(?<!\\b(?:every|each|any|next|first|your|minimum) (?:\\w+ )?)\\b(?:purchase|(?:POS|card) (?:purchase |payment )?(?:transaction|purchase|payment)) (?:of |for )?(?=$_cur|\\d|$_foreign)',
+    '(?<!\\b(?:every|each|any|next|first|minimum|(?:on|off|with) your) (?:\\w+ )?)\\b(?:purchase|(?:POS|card) (?:purchase |payment )?(?:transaction|purchase|payment)) (?:of |for )?(?=$_cur|\\d|$_foreign)',
   ),
   _re('\\bcard (?:(?:ending|number|no\\.?)(?: in| with)? )?(?:[\\d*x]+ )?(?:has been|was|is) (?:successfully )?(?:charged|used)\\b(?=$_run(?:$_cur|$_foreign))'),
   _re('\\byou have (?:just |successfully )?spent (?=$_money (?:at|using|with)\\b)'),
@@ -174,8 +174,21 @@ const _foreign = r'(?:USD|EUR|GBP|AED|SAR|CNY|KES)\b|[$€£]';
 final _happened = _re(r'\b(?:was|is|has been) (?:successful|successfully|approved|completed)\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b');
 final _shop = _re(r'\bat (?!\d)(.+?)(?= on \d| at \d| using | with | was | has | is |[,(;]|$)');
 
-/// A one-time code is in the message itself, not only a warning to keep it secret.
-final _codeGiven = _re('(?:otp|password|pin|code)\\b[^.]{0,25}?\\b\\d{4,8}\\b|\\b\\d{4,8} is (?:your|the)\\b');
+final _approved = _re(r'\b(?:was|is|has been) (?:successful|successfully|approved|completed)\b');
+final _advert = _re(r'\b(?:win|get|gets|gift|free|offer|discount|cash ?back|bonus|reward|prize|chance|lucky|enjoy|earn|save)\b|[%!]');
+
+/// The message says nothing but that there was a purchase: "Card purchase of ETB 5 at X."
+final _bareCard = _re('^(?:dear [^,:]+[,:] ?)?(?:an? |your )?(?:\\w+ )?(?:purchase|transaction|payment) (?:of |for )?$_money at\\b');
+
+/// A one-time code stands beside its name or after "is", or the message says to use it.
+const _secret =
+    r'\b(?:otp|one[- ]time (?:password|pin|code)|(?:verification|secret|security|activation|confirmation) code|password|pin|(?<!\b(?:approval|authori[sz]ation|auth) )code)\b';
+const _digits = r'(?<![\d*.,])\d{3}[- ]?\d{1,5}\b(?![.,]?\d)';
+final _codeGiven = _re('$_secret\\s*(?:is|:|=|-|#)?\\s*$_digits|\\b(?:use|enter) (?:the code )?$_digits|$_digits (?:is|as) (?:your|the|an?)\\b$_run$_secret');
+final _codeLater = _re('$_secret$_run(?:\\bis|:)\\s*$_digits');
+
+/// "Never share your OTP, call 8397" gives no code.
+final _secrecy = _re('\\b(?:(?:never|not|don.t)\\b$_run\\b(?:share|ask|give|tell|disclose|reveal)|keep\\b$_run\\b(?:secret|safe|private|confidential))\\b(?:[^.።]|\\.(?=\\d))*');
 
 /// The wallet got the money, so the bank's own account did not.
 final _toTelebirr = _re(
@@ -207,6 +220,7 @@ final _reversed = _re(r'\b(?:revers(?:ed|al)|refund(?:ed)?)\b|ተመላሽ');
 final _code = _re(r'\b(?:otp|one[- ]time (?:password|pin|code)|verification code|secret code|security code|activation code)\b');
 final _moves = _re(r'debit|credit|transfer|paid|payment|purchase|\bspent\b|\bcharged\b|received|withdraw|deposit|ተላል|ገቢ|ወጪ|ከፍለ|ተቀብለ|herreega');
 // A masked account number, such as 1****0001, is evidence too.
+final _masked = _re(r'\d*[*x]{2,}\d{3,}');
 final _evidence = _re(r'\d*[*x]{2,}\d{3,}|balance|\bbal\b|(?:transaction|txn) (?:number|id)|\bref|receipt|loan id|outstanding credit|hafteen herreega|ቀሪ|ሂሳብ|ሒሳብ');
 final _anyMoney = _re('$_money|$amountPattern\\s*ብር|ብር\\s*$amountPattern');
 
@@ -268,9 +282,18 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   var o = first(_out), i = first(_in) ?? agent;
   final said = t.replaceAll(_advice, '');
   final failed = _failed.hasMatch(said), reversed = _reversed.hasMatch(said);
+  final open = t.replaceAll(_secrecy, ''), code = _codeGiven.hasMatch(t) || _codeLater.hasMatch(open);
   Match? card;
-  if (o == null && i == null && !failed && !reversed && !_codeGiven.hasMatch(t) && (_evidence.hasMatch(t) || _happened.hasMatch(t))) {
-    o = card = first(_card);
+  if (o == null && i == null && !failed && !reversed) {
+    final bought = first(_card), done = _bal(t) != null || _approved.hasMatch(t), hint = _evidence.hasMatch(t) || _happened.hasMatch(t), advert = _advert.hasMatch(t);
+    if (code) {
+      // A code comes before a payment. One that is over is never passed over.
+      if (bought != null && (done || _re(r'\bcharged\b').hasMatch(t))) return Unclear('direction', balance: _bal(t));
+    } else if (bought != null && (done || _masked.hasMatch(t) || (hint && !advert))) {
+      o = card = bought;
+    } else if ((hint || !advert) && _bareCard.hasMatch(t)) {
+      return const Unclear('direction');
+    }
   }
   if (i != null && o == null && bank != Bank.telebirr && (_toTelebirr.hasMatch(t) || (!_phoneWallets.contains(bank) && _toPhone.hasMatch(t)))) {
     if (!_fromYour.hasMatch(t)) return Unclear('direction', balance: _bal(t));
@@ -282,7 +305,7 @@ SmsResult parseSms(Bank bank, String body, DateTime received) {
   if (o == null && _asked.hasMatch(t)) return Unclear('direction', balance: _bal(t));
 
   if (o == null && i == null) {
-    if (_code.hasMatch(t)) return const Ignored('code');
+    if (code || _code.hasMatch(open)) return const Ignored('code');
     if (_held.hasMatch(t)) return const Ignored('held');
     if (hasMoney && reversed && _evidence.hasMatch(t)) return Unclear('reversed', balance: _bal(t));
     if (failed) return const Ignored('failed');

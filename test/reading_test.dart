@@ -92,6 +92,53 @@ void main() {
       expect(paid(Bank.dashen, 'Dear Customer, POS Transaction of ETB 250.00 at EXAMPLE SHOP on 24/12/2026. Ref No EXA0000040.').amount, 25000);
       expect(paid(Bank.dashen, 'Card purchase of ETB 250.00 at EXAMPLE SHOP was approved.').amount, 25000);
     });
+    test('a safety warning is not a one-time code', () {
+      for (final end in [
+        'Never share your PIN or OTP, call 8397.',
+        'Do not share your password or OTP with anyone, our only number is 8397.',
+        'Example Bank will never ask for your PIN, password or OTP: call 8397.',
+        'Keep your PIN and one time password secret, call 8397',
+      ]) {
+        final p = paid(Bank.dashen, 'Card purchase of ETB 250.00 at EXAMPLE SHOP was approved. Your balance is ETB 50.00. $end');
+        expect((p.isIn, p.amount, p.balance), (false, 25000, 5000), reason: end);
+        expect(unclear(Bank.dashen, 'Your card 4***0001: EXAMPLE SHOP purchase, ETB 250.00. Balance ETB 50.00. $end'), 'direction');
+      }
+    });
+    test('a finished purchase is never taken for a code', () {
+      expect(paid(Bank.dashen, 'Card purchase of ETB 250.00 at EXAMPLE SHOP was approved. Approval code: 123456. Balance ETB 50.00.').amount, 25000);
+      for (final s in [
+        'POS purchase of ETB 2500 at EXAMPLE SHOP by PIN, balance is 5000 ETB.',
+        'Your card 4***0001 was charged ETB 250.00 at EXAMPLE SHOP. Never give your PIN or password: 8397 is our only number.',
+      ]) {
+        expect(parseSms(Bank.dashen, s, at), isNot(isA<Ignored>()), reason: s);
+      }
+    });
+    test('a one-time code is never a payment', () {
+      for (final s in [
+        'OTP 123456 for your purchase of ETB 250.00',
+        'OTP: 123456 for purchase of ETB 250.00 at EXAMPLE SHOP with card 4***0001.',
+        'Your OTP for purchase of ETB 250.00 at EXAMPLE SHOP with card 4***0001 is 123456. Do not share it.',
+        'Verification code for card purchase of ETB 250.00 at EXAMPLE SHOP on 24/12/2026: 123456',
+        'Never share your OTP 123456 for card purchase of ETB 250.00 at EXAMPLE SHOP on 24/12/2026.',
+        'Use 123456 to confirm card purchase of ETB 250.00 at EXAMPLE SHOP on 24/12/2026. Never share it.',
+        'Use 123456 as your OTP for a purchase of ETB 250.00 at EXAMPLE SHOP, card 4***0001.',
+      ]) {
+        expect(parseSms(Bank.dashen, s, at), isA<Ignored>(), reason: s);
+      }
+    });
+    test('a bare purchase is asked about, an advert is not', () {
+      expect(unclear(Bank.dashen, 'Card purchase of ETB 250.00 at EXAMPLE SHOP.'), 'direction');
+      expect(unclear(Bank.dashen, 'Dear Customer, a POS purchase of ETB 250.00 at EXAMPLE SHOP'), 'direction');
+      expect(paid(Bank.dashen, 'Your card purchase of ETB 250.00 at EXAMPLE SHOP was approved.').amount, 25000);
+      for (final s in [
+        'Card purchase of ETB 1,000.00 at EXAMPLE SHOP and win a phone.',
+        'Make a card purchase of ETB 1,000.00 at EXAMPLE SHOP before 24/12/2026 and get a gift.',
+        'Get 10% off your purchase of ETB 1,000.00 at EXAMPLE SHOP until 24/12/2026.',
+        'Enjoy free delivery on a purchase of ETB 1,000.00 at EXAMPLE SHOP.',
+      ]) {
+        expect(parseSms(Bank.dashen, s, at), isA<Ignored>(), reason: s);
+      }
+    });
     test('asked about, never passed over', () {
       expect(unclear(Bank.dashen, 'Your VISA card 4***0001 purchase of USD 20.00 at EXAMPLE SHOP. Balance ETB 50.00.'), 'amount');
       expect(unclear(Bank.dashen, 'Your card 4***0001: EXAMPLE SHOP purchase, ETB 250.00. Balance ETB 50.00.'), 'direction');
