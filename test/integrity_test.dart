@@ -166,10 +166,23 @@ void main() {
     test('another amount, direction, account or week is simply added', () async {
       Future<void> add(Store s, {bool isIn = false, int amount = 25000, int day = 24, int? to}) =>
           s.add(accountId: to ?? account(s), isIn: isIn, amount: amount, at: DateTime(2026, 12, day, 12));
-      for (final f in <Future<void> Function(Store)>[(s) => add(s, isIn: true), (s) => add(s, amount: 24900), (s) => add(s, day: 14), (s) => add(s, to: s.cash.id)]) {
+      for (final f in <Future<void> Function(Store)>[(s) => add(s, isIn: true), (s) => add(s, amount: 24900), (s) => add(s, day: 14)]) {
         final s = await updated([around.first], [RawSms('CBE', card(250), ms(24, 18))], f);
         expect((s.txs.length, s.issues.length), (3, 0));
       }
+    });
+    test('added to cash, which the Add page offers first', () async {
+      final s = await updated(
+        [around.first],
+        [RawSms('CBE', card(250), ms(24, 18))],
+        (s) => s.add(accountId: s.cash.id, isIn: false, amount: 25000, at: DateTime(2026, 12, 24, 12)),
+      );
+      expect((s.txs.length, s.issues.single.reason, s.month.spent), (2, 'byHand', 26000));
+      // A new message is not compared with cash: both are ordinary spending.
+      await s.settle(s.issues.single);
+      (s.native as FakeNative).inbox = [RawSms('CBE', card(250, 40), ms(24, 20))];
+      await s.sync();
+      expect((s.txs.length, s.issues.length), (3, 0));
     });
     test('with two accounts at the bank, a card message names neither', () async {
       final other = RawSms('CBE', debit('10.00', '900.00').replaceFirst('0001', '0002'), ms(21, 8));

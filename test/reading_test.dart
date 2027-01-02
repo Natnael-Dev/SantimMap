@@ -126,6 +126,16 @@ void main() {
         expect(parseSms(Bank.dashen, s, at), isA<Ignored>(), reason: s);
       }
     });
+    test('a date alone is not proof of a purchase', () {
+      for (final s in [
+        'Dear Customer, a card purchase of ETB 1,000.00 at EXAMPLE MALL until 31/01/2027 enters you into the grand draw.',
+        'Card payment of ETB 500.00 at EXAMPLE HOTEL is now accepted on 24/12/2026 and every week.',
+      ]) {
+        expect(parseSms(Bank.dashen, s, at), isNot(isA<Payment>()), reason: s);
+      }
+      expect(unclear(Bank.dashen, 'Card purchase of ETB 250.00 at EXAMPLE SHOP on 24/12/2026.'), 'direction');
+      expect(unclear(Bank.dashen, 'Your card was charged ETB 250.00 at EXAMPLE SHOP on 24/12/2026.'), 'direction');
+    });
     test('a bare purchase is asked about, an advert is not', () {
       expect(unclear(Bank.dashen, 'Card purchase of ETB 250.00 at EXAMPLE SHOP.'), 'direction');
       expect(unclear(Bank.dashen, 'Dear Customer, a POS purchase of ETB 250.00 at EXAMPLE SHOP'), 'direction');

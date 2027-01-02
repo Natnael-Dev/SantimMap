@@ -4,11 +4,11 @@ Why things are as they are. Newest first. Add a line when you change one.
 
 ## 1.3.1
 
-**A card purchase counts only beside proof.** Adverts use the same words, so a balance, a card number, a reference, a date or "approved" must be there too. A purchase in another currency is asked about.
+**A card purchase counts only beside proof.** Adverts use the same words, so a balance, a card number, a reference or "approved" must be there too. A date alone is asked about, because adverts name dates. A purchase in another currency is asked about.
 
 **The first message of an account may move only within two minutes.** No earlier balance says where the account started, so a missing payment and a swapped order look alike.
 
-**A message that fits a payment added by hand is asked about.** Same account, direction and amount within two days, or anywhere inside a gap that was filled by hand. Nothing is added or removed until the person answers. One entry answers for one message. An entry on the cash account is not compared, because cash and the bank are different money.
+**A message that fits a payment added by hand is asked about.** Same account, direction and amount within two days, or anywhere inside a gap that was filled by hand. Nothing is added or removed until the person answers. One entry answers for one message. An entry on the cash account is compared only when older messages are read again: the Add page offers cash first, so a payment the app had missed may be there.
 
 **The written time settles two payments that cancel out only when they arrived within two minutes.** Banks write wrong times, and hours apart the arrival is the better witness. In a simulation with one message missing and amounts from 1 to 500 birr, 2 of 6,000 real gaps were explained away, and wrong gaps in swapped messages fell from 2,024 to 283.
 

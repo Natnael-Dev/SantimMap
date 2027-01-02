@@ -130,7 +130,7 @@ String partyKey(String p) => p.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').tri
 String _hash(String s) => sha256.convert(utf8.encode(s)).toString();
 
 /// A payment added by hand, and the messages around the gap it fills.
-typedef Hand = ({int account, String bank, bool isIn, int amount, int at, (int, int)? written, (int, int)? arrived});
+typedef Hand = ({int account, String? bank, bool isIn, int amount, int at, (int, int)? written, (int, int)? arrived});
 
 class Ledger {
   Ledger(this.db);
@@ -380,10 +380,12 @@ class Ledger {
   }
 
   /// Adds the messages that are payments and returns how many were new.
-  Future<int> ingest(List<RawSms> messages, {Map<String, Bank> extraSenders = const {}}) =>
-      messages.isEmpty ? Future.value(0) : db.transaction((t) => _ingest(t, messages, extraSenders));
+  /// [old] is for messages that were passed over before: the person may have
+  /// added their payments to the cash account, which the Add page offers first.
+  Future<int> ingest(List<RawSms> messages, {Map<String, Bank> extraSenders = const {}, bool old = false}) =>
+      messages.isEmpty ? Future.value(0) : db.transaction((t) => _ingest(t, messages, extraSenders, old));
 
-  Future<int> _ingest(Transaction t, List<RawSms> messages, Map<String, Bank> extraSenders) async {
+  Future<int> _ingest(Transaction t, List<RawSms> messages, Map<String, Bank> extraSenders, bool old) async {
     final list = [...messages]..sort((a, b) => a.at.compareTo(b.at));
     final rules = {for (final r in await t.query('rules')) r['party'] as String: r['cat'] as String};
     // One question for all messages, not one for each.
@@ -392,7 +394,10 @@ class Ledger {
       keys.add(r['sms_key'] as String);
       texts.putIfAbsent(r['text_key'] as String, () => []).add(r['at'] as int);
     }
-    final hand = await _handMade(t);
+    final hand = [
+      for (final h in await _handMade(t))
+        if (old || h.bank != null) h,
+    ];
     var added = 0;
     for (final m in list) {
       final bank = bankForSender(m.sender, extraSenders);
@@ -482,7 +487,7 @@ class Ledger {
     return before.isNotEmpty && (before.first['balance'] as int) + (p.isIn ? p.amount : -p.total) == p.balance;
   }
 
-  /// What the person added by hand to accounts of a bank. An entry that fills a
+  /// What the person added by hand, to a bank or to cash. An entry that fills a
   /// gap is one millisecond before the message that showed it, and stands for
   /// everything since the message before that.
   Future<List<Hand>> _handMade(Transaction t) async => [
@@ -492,10 +497,10 @@ class Ledger {
       LEFT JOIN txs e ON e.at = h.at + 1 AND e.account_id = h.account_id AND e.sms_key IS NOT NULL
       LEFT JOIN txs s ON e.id IS NOT NULL AND s.id = (SELECT id FROM txs x WHERE x.account_id = h.account_id AND x.sms_key IS NOT NULL
         AND x.balance IS NOT NULL AND x.seq < e.seq ORDER BY x.seq DESC, x.id DESC LIMIT 1)
-      WHERE h.sms_key IS NULL AND a.bank IS NOT NULL'''))
+      WHERE h.sms_key IS NULL'''))
       (
         account: r['account_id'] as int,
-        bank: r['bank'] as String,
+        bank: r['bank'] as String?,
         isIn: r['is_in'] == 1,
         amount: r['amount'] as int,
         at: r['at'] as int,
@@ -510,7 +515,7 @@ class Ledger {
   Future<bool> _byHand(Transaction t, List<Hand> hand, Bank bank, RawSms m, Payment p, int? acc) async {
     final at = (p.at ?? DateTime.fromMillisecondsSinceEpoch(m.at)).millisecondsSinceEpoch;
     bool within((int, int)? span, int x) => span != null && x >= span.$1 && x <= span.$2;
-    final own = hand.where((h) => h.bank == bank.name && (acc == null || h.account == acc));
+    final own = hand.where((h) => h.bank == null || (h.bank == bank.name && (acc == null || h.account == acc)));
     if (own.any((h) => within(h.arrived, m.at) || within(h.written, at))) return true;
     var same = own.where((h) => h.isIn == p.isIn && (h.amount == p.total || h.amount == p.amount) && (h.at - at).abs() <= _handTime).length;
     if (same == 0) return false;
@@ -574,7 +579,7 @@ class Ledger {
       clear.add(RawSms(i.bank.senders.first, i.body, i.at.millisecondsSinceEpoch));
     }
     await t.delete('seen', where: 'sms_key NOT IN (SELECT sms_key FROM txs WHERE sms_key IS NOT NULL) AND sms_key NOT IN (SELECT sms_key FROM issues)');
-    if (clear.isNotEmpty) await _ingest(t, clear, const {});
+    if (clear.isNotEmpty) await _ingest(t, clear, const {}, true);
   });
 
   /// Changes when anything in the database did, whoever wrote it.
