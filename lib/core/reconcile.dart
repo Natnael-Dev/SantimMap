@@ -78,17 +78,28 @@ List<Tx> _order(List<Tx> sorted) {
   return best;
 }
 
+/// True when [l] has no message without a time of its own, and puts none before
+/// another that came long before it.
+bool _sameTime(List<Tx> l) {
+  var last = 0;
+  for (final t in l.where((t) => t.balance != null)) {
+    if (t.at.millisecondsSinceEpoch == t.seq || last - t.seq >= 120000) return false;
+    last = max(last, t.seq);
+  }
+  return true;
+}
+
 /// One account's payments in the order they happened. That is the order they
 /// arrived in, unless the times in the messages fit the bank's balances better.
 List<Tx> bankOrder(Iterable<Tx> list) {
   int by(int a, int b, Tx x, Tx y) => a != b ? a.compareTo(b) : (x.seq != y.seq ? x.seq.compareTo(y.seq) : x.id.compareTo(y.id));
   final arrived = _order([...list]..sort((x, y) => by(x.seq, y.seq, x, y)));
   final n = _count(arrived);
-  // Two that cancel out fit in both orders. Then the times in them decide.
-  if (n == 0 && list.any((t) => t.balance != null && t.at.millisecondsSinceEpoch == t.seq)) return arrived;
   final written = _order([...list]..sort((x, y) => by(x.at.millisecondsSinceEpoch, y.at.millisecondsSinceEpoch, x, y)));
-  final w = _count(written);
-  return w < n || w == 0 ? written : arrived;
+  if (_count(written) < n) return written;
+  // Two that cancel out fit in both orders. The times in them decide only when
+  // they came at nearly the same time, because a bank can write a wrong time.
+  return n == 0 && _count(written) == 0 && _sameTime(written) ? written : arrived;
 }
 
 typedef Checked = ({int balance, List<Gap> gaps, Set<int> agrees});

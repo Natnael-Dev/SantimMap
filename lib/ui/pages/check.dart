@@ -57,7 +57,7 @@ class CheckPage extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => s.settle(i),
-                child: Text(s.t('notPay'), style: const TextStyle(fontWeight: FontWeight.w600)),
+                child: Text(s.t(i.reason == 'byHand' ? 'haveIt' : 'notPay'), style: const TextStyle(fontWeight: FontWeight.w600)),
               ),
             ],
           ),

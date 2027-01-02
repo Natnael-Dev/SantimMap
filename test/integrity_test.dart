@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:santimmap/core/ledger.dart';
 import 'package:santimmap/core/sms_parser.dart';
+import 'package:santimmap/core/store.dart';
 
 import 'fixtures.dart';
 import 'support.dart';
@@ -96,8 +97,84 @@ void main() {
     test('the written time settles two that cancel out', () async {
       expect(await after([(m(false, 50, 50, ' on 24/12/2026 at 10:00:30'), 60), (m(true, 50, 100, ' on 24/12/2026 at 10:00:10'), 70)]), (50, 0));
     });
+    test('a wrong time in a later message does not beat its arrival', () async {
+      // Paid, and given back an hour later. The bank wrote a wrong time in the second.
+      expect(await after([(m(false, 500, 500, ' on 24/12/2026 at 10:00:00'), 5), (m(true, 500, 1000, ' on 24/12/2026 at 09:30:00'), 3600)]), (1000, 0));
+    });
     test('two hours apart, a missing payment is shown and not explained away', () async {
       expect(await after([(m(false, 10, 80), 0), (m(false, 20, 90), 7200)]), (90, 1));
+    });
+  });
+
+  group('a message about a payment that was added by hand', () {
+    String card(int amount, [int? bal]) => 'Purchase of ETB $amount.00 at EXAMPLE SHOP with your card 4***0001.${bal == null ? '' : ' Available balance ETB $bal.00.'}';
+
+    /// As after an update: the messages were passed over by older rules.
+    Future<Store> updated(List<RawSms> saved, List<RawSms> skipped, Future<void> Function(Store) byHand) async {
+      final l = await openLedger(), n = FakeNative()..allowed = true;
+      await l.ingest(saved);
+      await l.put('sms', '1');
+      await l.put('reader', '4');
+      final s = await openStore(n, ledger: l);
+      await byHand(s);
+      n.inbox = [...saved, ...skipped];
+      await s.sync();
+      return s;
+    }
+
+    final around = [RawSms('CBE', debit('10.00', '300.00'), ms(21, 9)), RawSms('CBE', debit('5.00', '45.00'), ms(24, 9))];
+    int account(Store s) => s.accounts.firstWhere((a) => a.bank == Bank.cbe).id;
+
+    test('a gap filled by hand, days later: one payment and one question', () async {
+      final s = await updated(around, [RawSms('CBE', card(250, 50), ms(21, 10))], (s) => s.fillGap(s.gaps.single));
+      expect((s.txs.length, s.issues.single.reason, s.issues.single.amount), (3, 'byHand', 25000));
+      expect((s.month.spent, s.balance, s.gaps.length), (26500, 4500, 0));
+      // Saying that it is the same one leaves everything as it was, for good.
+      await s.settle(s.issues.single);
+      await s.sync(all: true);
+      expect((s.txs.length, s.issues.length, s.month.spent), (3, 0, 26500));
+    });
+    test('one entry that stands for two messages', () async {
+      final s = await updated(around, [RawSms('CBE', card(200, 100), ms(21, 10)), RawSms('CBE', card(50, 50), ms(22, 10))], (s) => s.fillGap(s.gaps.single));
+      expect((s.txs.length, s.issues.length, s.month.spent), (3, 2, 26500));
+    });
+    test('added by hand without a gap', () async {
+      final s = await updated(
+        [around.first],
+        [RawSms('CBE', card(250), ms(24, 18))],
+        (s) => s.add(accountId: account(s), isIn: false, amount: 25000, at: DateTime(2026, 12, 24, 12)),
+      );
+      expect((s.txs.length, s.issues.single.reason, s.month.spent), (2, 'byHand', 26000));
+      await s.settle(s.issues.single, isIn: false, amount: 25000);
+      expect((s.txs.length, s.month.spent), (3, 51000), reason: 'the person may say it is another one');
+    });
+    test('two real payments of one amount, one added by hand', () async {
+      for (final together in [true, false]) {
+        final two = [RawSms('CBE', card(250, 550), ms(24, 10)), RawSms('CBE', card(250, 300), ms(24, 15))];
+        final s = await updated([], together ? two : [two.first], (s) async {
+          await s.ledger.ingest([RawSms('CBE', debit('10.00', '800.00'), ms(21, 9))]);
+          await s.load();
+          await s.add(accountId: account(s), isIn: false, amount: 25000, at: DateTime(2026, 12, 24, 12));
+        });
+        if (!together) {
+          (s.native as FakeNative).inbox = two;
+          await s.sync(all: true);
+        }
+        expect((s.txs.length, s.issues.length, s.month.spent), (3, 1, 51000), reason: 'together: $together');
+      }
+    });
+    test('another amount, direction, account or week is simply added', () async {
+      Future<void> add(Store s, {bool isIn = false, int amount = 25000, int day = 24, int? to}) =>
+          s.add(accountId: to ?? account(s), isIn: isIn, amount: amount, at: DateTime(2026, 12, day, 12));
+      for (final f in <Future<void> Function(Store)>[(s) => add(s, isIn: true), (s) => add(s, amount: 24900), (s) => add(s, day: 14), (s) => add(s, to: s.cash.id)]) {
+        final s = await updated([around.first], [RawSms('CBE', card(250), ms(24, 18))], f);
+        expect((s.txs.length, s.issues.length), (3, 0));
+      }
+    });
+    test('with two accounts at the bank, a card message names neither', () async {
+      final other = RawSms('CBE', debit('10.00', '900.00').replaceFirst('0001', '0002'), ms(21, 8));
+      final s = await updated([other, ...around], [RawSms('CBE', card(250, 50), ms(21, 10))], (s) => s.fillGap(s.gaps.single));
+      expect((s.txs.length, s.issues.length), (4, 1));
     });
   });
 

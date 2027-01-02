@@ -8,6 +8,10 @@ Why things are as they are. Newest first. Add a line when you change one.
 
 **The first message of an account may move only within two minutes.** No earlier balance says where the account started, so a missing payment and a swapped order look alike.
 
+**A message that fits a payment added by hand is asked about.** Same account, direction and amount within two days, or anywhere inside a gap that was filled by hand. Nothing is added or removed until the person answers. One entry answers for one message. An entry on the cash account is not compared, because cash and the bank are different money.
+
+**The written time settles two payments that cancel out only when they arrived within two minutes.** Banks write wrong times, and hours apart the arrival is the better witness. In a simulation with one message missing and amounts from 1 to 500 birr, 2 of 6,000 real gaps were explained away, and wrong gaps in swapped messages fell from 2,024 to 283.
+
 **Saved payments are not read again.** Better rules would change the person's own history in silence. Wrong ones from older versions have to be corrected by hand.
 
 ## 1.3.0

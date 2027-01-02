@@ -129,6 +129,9 @@ const _schema = [
 String partyKey(String p) => p.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
 String _hash(String s) => sha256.convert(utf8.encode(s)).toString();
 
+/// A payment added by hand, and the messages around the gap it fills.
+typedef Hand = ({int account, String bank, bool isIn, int amount, int at, (int, int)? written, (int, int)? arrived});
+
 class Ledger {
   Ledger(this.db);
   final Database db;
@@ -389,6 +392,7 @@ class Ledger {
       keys.add(r['sms_key'] as String);
       texts.putIfAbsent(r['text_key'] as String, () => []).add(r['at'] as int);
     }
+    final hand = await _handMade(t);
     var added = 0;
     for (final m in list) {
       final bank = bankForSender(m.sender, extraSenders);
@@ -432,6 +436,10 @@ class Ledger {
             }
           }
           final (acc, sure) = await _account(t, bank, p.account);
+          if (await _byHand(t, hand, bank, m, p, sure ? acc : null)) {
+            await _issue(t, key, bank, m, 'byHand', p.total, p.balance);
+            continue;
+          }
           await t.insert('txs', {
             'account_id': acc,
             'bank': bank.name,
@@ -474,6 +482,57 @@ class Ledger {
     return before.isNotEmpty && (before.first['balance'] as int) + (p.isIn ? p.amount : -p.total) == p.balance;
   }
 
+  /// What the person added by hand to accounts of a bank. An entry that fills a
+  /// gap is one millisecond before the message that showed it, and stands for
+  /// everything since the message before that.
+  Future<List<Hand>> _handMade(Transaction t) async => [
+    for (final r in await t.rawQuery('''
+      SELECT h.account_id, a.bank, h.is_in, h.amount, h.at, e.at AS end_at, e.seq AS end_seq, s.at AS start_at, s.seq AS start_seq
+      FROM txs h JOIN accounts a ON a.id = h.account_id
+      LEFT JOIN txs e ON e.at = h.at + 1 AND e.account_id = h.account_id AND e.sms_key IS NOT NULL
+      LEFT JOIN txs s ON e.id IS NOT NULL AND s.id = (SELECT id FROM txs x WHERE x.account_id = h.account_id AND x.sms_key IS NOT NULL
+        AND x.balance IS NOT NULL AND x.seq < e.seq ORDER BY x.seq DESC, x.id DESC LIMIT 1)
+      WHERE h.sms_key IS NULL AND a.bank IS NOT NULL'''))
+      (
+        account: r['account_id'] as int,
+        bank: r['bank'] as String,
+        isIn: r['is_in'] == 1,
+        amount: r['amount'] as int,
+        at: r['at'] as int,
+        written: r['start_at'] == null ? null : (r['start_at'] as int, r['end_at'] as int),
+        arrived: r['start_seq'] == null ? null : (r['start_seq'] as int, r['end_seq'] as int),
+      ),
+  ];
+
+  /// True when the person may have added this payment before its message was read.
+  /// Then only they can tell if it is the same one. [acc] is null when the
+  /// message does not say which account of the bank it is about.
+  Future<bool> _byHand(Transaction t, List<Hand> hand, Bank bank, RawSms m, Payment p, int? acc) async {
+    final at = (p.at ?? DateTime.fromMillisecondsSinceEpoch(m.at)).millisecondsSinceEpoch;
+    bool within((int, int)? span, int x) => span != null && x >= span.$1 && x <= span.$2;
+    final own = hand.where((h) => h.bank == bank.name && (acc == null || h.account == acc));
+    if (own.any((h) => within(h.arrived, m.at) || within(h.written, at))) return true;
+    var same = own.where((h) => h.isIn == p.isIn && (h.amount == p.total || h.amount == p.amount) && (h.at - at).abs() <= _handTime).length;
+    if (same == 0) return false;
+    // One entry stands for one message. A question that was answered with
+    // "another payment" left the entry free again.
+    final asked = await t.query(
+      'issues',
+      where: "reason = 'byHand' AND bank = ? AND abs(at - ?) <= ? AND sms_key NOT IN (SELECT sms_key FROM txs WHERE sms_key IS NOT NULL)",
+      whereArgs: [bank.name, m.at, 2 * _handTime],
+    );
+    for (final i in asked) {
+      final was = parseSms(bank, i['body'] as String, DateTime.fromMillisecondsSinceEpoch(i['at'] as int));
+      if (was is! Payment || was.isIn != p.isIn || was.total != p.total) continue;
+      final (other, sure) = await _account(t, bank, was.account);
+      if (acc == null || !sure || other == acc) same--;
+    }
+    return same > 0;
+  }
+
+  /// A day that is picked by hand has no time, and some add a payment a day late.
+  static const _handTime = 48 * 3600000;
+
   Future<void> _issue(Transaction t, String key, Bank b, RawSms m, String reason, int? amount, int? balance) => t.insert('issues', {
     'sms_key': key,
     'bank': b.name,
@@ -510,7 +569,7 @@ class Ledger {
   Future<void> readAgain() => db.transaction((t) async {
     final clear = <RawSms>[];
     for (final i in await issues(t)) {
-      if (i.reason == 'repeat' || i.reason == 'sameRef' || parseSms(i.bank, i.body, i.at) is Unclear) continue;
+      if (const {'repeat', 'sameRef', 'byHand'}.contains(i.reason) || parseSms(i.bank, i.body, i.at) is Unclear) continue;
       await t.delete('issues', where: 'id = ?', whereArgs: [i.id]);
       clear.add(RawSms(i.bank.senders.first, i.body, i.at.millisecondsSinceEpoch));
     }

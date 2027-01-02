@@ -369,6 +369,24 @@ void main() {
     await end(t);
   });
 
+  testWidgets('a message about a payment added by hand is asked about in plain words', (t) async {
+    const card = 'Purchase of ETB 250.00 at EXAMPLE SHOP with your card 4***0001.';
+    await start(t, inbox: [RawSms('CBE', cbeTransfer, ms(24, 9))]);
+    await t.runAsync(() async {
+      await s.add(accountId: s.accounts.firstWhere((a) => a.bank == Bank.cbe).id, isIn: false, amount: 25000, at: DateTime(2026, 12, 24, 12));
+      native.inbox = [...native.inbox, RawSms('CBE', card, ms(24, 13))];
+      await s.sync();
+    });
+    await settle(t);
+    final spent = s.month.spent;
+    await tap(t, nav('Activity'));
+    await tap(t, find.textContaining('to check'));
+    expect(find.textContaining('added this payment yourself'), findsOneWidget);
+    await tap(t, find.text('I added it already'));
+    expect((s.issues.length, s.month.spent), (0, spent));
+    await end(t);
+  });
+
   testWidgets('people, accounts, where it went and settings open', (t) async {
     await start(t, kv: {'limit': '2600000'});
     await tap(t, find.byTooltip('People'));

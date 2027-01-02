@@ -6,11 +6,12 @@ Fixed
 - A shop such as "Coffee 250" is no longer read as a fee of 250, which counted the payment twice.
 - Money sent from a bank to Telebirr is money out, also when the message says that the wallet "has been credited". If it does not say whose money it was, the app asks.
 - Card payments ("purchase of", "your card was used for") are read. Before, they were passed over.
+- A warning such as "Never share your OTP" no longer hides a card payment.
 - Advice at the end, such as "If you are unable to open the link", no longer makes a good payment look failed.
 - The first messages of an account can arrive in the wrong order too. Two payments that cancel out now follow the times written in them.
 
 Changed
-- After the update the app looks once more at messages it had passed over. Payments that are already saved stay as they are.
+- After the update the app looks once more at messages it had passed over. Payments that are already saved stay as they are. If a message fits a payment you added by hand, the app asks first.
 
 ## 1.3.0 (unreleased)
 
