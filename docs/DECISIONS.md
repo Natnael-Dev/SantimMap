@@ -2,6 +2,14 @@
 
 Why things are as they are. Newest first. Add a line when you change one.
 
+## 1.3.1
+
+**A card purchase counts only beside proof.** Adverts use the same words, so a balance, a card number, a reference, a date or "approved" must be there too. A purchase in another currency is asked about.
+
+**The first message of an account may move only within two minutes.** No earlier balance says where the account started, so a missing payment and a swapped order look alike.
+
+**Saved payments are not read again.** Better rules would change the person's own history in silence. Wrong ones from older versions have to be corrected by hand.
+
 ## 1.3.0
 
 **The daily message holds one figure.** Today's spending in Ethiopia, nothing else. The time is 21:30 Ethiopian time wherever the phone is. It can still be changed in Settings, because a person who works at night may need that. If a message is missed, it comes the same evening or not at all: yesterday's figure under today's name would be wrong.

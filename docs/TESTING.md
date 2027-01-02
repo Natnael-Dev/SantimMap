@@ -3,7 +3,7 @@
 | What | How | Where it runs |
 |---|---|---|
 | Format, analysis | `dart format --set-exit-if-changed lib test tool`, `flutter analyze` | Your computer, CI |
-| Reading messages | `test/sms_parser_test.dart`, `test/banks_test.dart` | Your computer, CI |
+| Reading messages | `test/sms_parser_test.dart`, `test/banks_test.dart`, `test/reading_test.dart` | Your computer, CI |
 | Ledger: doubles, order, balances | `test/ledger_test.dart`, `test/integrity_test.dart` | Your computer, CI |
 | Storage: new tables, damage, backup, 10,000 payments | `test/storage_test.dart` | Your computer, CI |
 | Hidden amounts, on every page | `test/visibility_test.dart` | Your computer, CI |

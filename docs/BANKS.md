@@ -57,6 +57,8 @@ Less certain:
 - The message must say the direction itself. Two directions, a reversal, a loan or no direction goes to the person.
 - The amount is in the sentence with the direction, after the verb or before it. A charge, VAT, total or balance is never the amount.
 - Money that reached the person's account at another bank goes to the person, because that bank reports it too.
+- Money that a bank says went to a Telebirr wallet "from your account" is money out.
+- A card purchase is money out when the message also has a balance, a card number, a reference, a date or "approved".
 - Airtime, bonuses, one-time codes and locked money are not payments.
 - A loan, saving or outstanding balance is never the account balance.
 

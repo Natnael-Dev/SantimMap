@@ -53,7 +53,7 @@ class CustomCat {
 const spendCats = ['home', 'food', 'family', 'shopping', 'phone', 'transport', 'health', 'other'];
 
 /// Goes up when the message reader learns new banks or wordings.
-const readerVersion = 4;
+const readerVersion = 5;
 const incomeCats = ['salary', 'business', 'gift', 'otherIn'];
 
 class Store extends ChangeNotifier {
